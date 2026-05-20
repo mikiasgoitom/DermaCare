@@ -1,0 +1,131 @@
+version: "3.9"
+
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - gateway
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "80:80"
+    depends_on:
+      - auth-service
+      - clinic-service
+      - case-service
+      - ai-service
+      - admin-service
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth_service/Dockerfile
+    env_file: .env
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./shared:/app/shared
+      - ./services/auth_service/app:/app/app
+    depends_on:
+      - db
+      - redis
+
+  clinic-service:
+    build:
+      context: .
+      dockerfile: services/clinic_service/Dockerfile
+    env_file: .env
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./shared:/app/shared
+      - ./services/clinic_service/app:/app/app
+    depends_on:
+      - db
+      - redis
+
+  case-service:
+    build:
+      context: .
+      dockerfile: services/case_service/Dockerfile
+    env_file: .env
+    ports:
+      - "8003:8003"
+    volumes:
+      - ./shared:/app/shared
+      - ./services/case_service/app:/app/app
+    depends_on:
+      - db
+      - redis
+      - ai-service
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: services/ai_service/Dockerfile
+    env_file: .env
+    ports:
+      - "8004:8004"
+    volumes:
+      - ./shared:/app/shared
+      - ./services/ai_service/app:/app/app
+    depends_on:
+      - db
+
+  admin-service:
+    build:
+      context: .
+      dockerfile: services/admin_service/Dockerfile
+    env_file: .env
+    ports:
+      - "8005:8005"
+    volumes:
+      - ./shared:/app/shared
+      - ./services/admin_service/app:/app/app
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/case_service/Dockerfile
+    env_file: .env
+    command: celery -A app.tasks worker --loglevel=info
+    volumes:
+      - ./shared:/app/shared
+      - ./services/case_service/app:/app/app
+    depends_on:
+      - db
+      - redis
+
+  flower:
+    image: mher/flower
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=${REDIS_URL}
+    depends_on:
+      - redis
+
+volumes:
+  postgres_data:

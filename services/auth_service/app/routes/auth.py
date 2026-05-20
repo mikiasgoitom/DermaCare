@@ -1,0 +1,518 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update, text
+from shared.db import get_db
+from shared.auth import get_current_user
+from app.models import (
+    User, Session, MFADevice, PasswordResetToken, Invitation,
+    UserRole, Role, UserStatus,
+)
+from app.tasks import send_password_reset_email, send_invite_email
+import bcrypt
+import jwt
+import uuid
+import os
+import pyotp
+from datetime import datetime, timezone, timedelta
+from pydantic import BaseModel
+
+router = APIRouter(tags=["auth"])
+
+
+# ---------- Request Bodies ----------
+
+class LoginBody(BaseModel):
+    email: str
+    password: str
+
+
+class LogoutBody(BaseModel):
+    refresh_token: str
+
+
+class RefreshBody(BaseModel):
+    refresh_token: str
+
+
+class SetPasswordBody(BaseModel):
+    token: str
+    password: str
+
+
+class MFAVerifyBody(BaseModel):
+    code: str
+
+
+class ForgotPasswordBody(BaseModel):
+    email: str
+
+
+class ResetPasswordBody(BaseModel):
+    token: str
+    new_password: str
+
+
+class InviteAcceptBody(BaseModel):
+    token: str
+
+
+class ConfirmRoleBody(BaseModel):
+    full_name: str | None = None
+    phone: str | None = None
+
+
+# ---------- Routes ----------
+
+@router.post("/auth/login")
+async def login(body: LoginBody, request: Request, db: AsyncSession = Depends(get_db)):
+    # Find user by email
+    result = await db.execute(select(User).where(User.email == body.email))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    # Verify password
+    if not user.password_hash or not bcrypt.checkpw(
+        body.password.encode(), user.password_hash.encode()
+    ):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    # Check user status
+    if user.status != UserStatus.active:
+        raise HTTPException(status_code=403, detail=f"Account is {user.status.value}")
+
+    # Get user role and clinic_id
+    role_result = await db.execute(
+        select(UserRole).where(UserRole.user_id == user.id)
+    )
+    user_role = role_result.scalar_one_or_none()
+    role_name = None
+    clinic_id = None
+    if user_role:
+        role_row = await db.execute(select(Role).where(Role.id == user_role.role_id))
+        role_obj = role_row.scalar_one_or_none()
+        role_name = role_obj.name if role_obj else None
+        clinic_id = str(user_role.clinic_id) if user_role.clinic_id else None
+
+    # Generate tokens
+    access_payload = {
+        "user_id": str(user.id),
+        "email": user.email,
+        "role": role_name,
+        "clinic_id": clinic_id,
+        "exp": datetime.now(timezone.utc)
+        + timedelta(minutes=int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 15))),
+    }
+    access_token = jwt.encode(
+        access_payload,
+        os.getenv("JWT_SECRET"),
+        algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
+    )
+    refresh_token = str(uuid.uuid4())
+
+    # Create session
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        days=int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", 7))
+    )
+    session = Session(
+        user_id=user.id,
+        refresh_token=refresh_token,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        expires_at=expires_at,
+        revoked=False,
+    )
+    db.add(session)
+
+    # Update last login
+    user.last_login_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    # Determine onboarding state
+    onboarding_state = "complete"
+    if not user.accepted_terms_at:
+        onboarding_state = "accept_terms"
+    elif not user.full_name:
+        onboarding_state = "confirm_role"
+
+    return {
+        "success": True,
+        "data": {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+            "role": role_name,
+            "clinic_id": clinic_id,
+            "onboarding_state": onboarding_state,
+        },
+    }
+
+
+@router.post("/auth/logout")
+async def logout(
+    body: LogoutBody,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Session).where(Session.refresh_token == body.refresh_token)
+    )
+    session = result.scalar_one_or_none()
+    if session:
+        session.revoked = True
+        await db.commit()
+    return {"success": True, "data": {"message": "Logged out successfully"}}
+
+
+@router.post("/auth/refresh")
+async def refresh(body: RefreshBody, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(Session).where(Session.refresh_token == body.refresh_token)
+    )
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    if session.revoked:
+        raise HTTPException(status_code=401, detail="Token has been revoked")
+    if session.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Refresh token expired")
+
+    # Get user
+    user_result = await db.execute(select(User).where(User.id == session.user_id))
+    user = user_result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+
+    # Get role
+    role_result = await db.execute(
+        select(UserRole).where(UserRole.user_id == user.id)
+    )
+    user_role = role_result.scalar_one_or_none()
+    role_name = None
+    clinic_id = None
+    if user_role:
+        role_row = await db.execute(select(Role).where(Role.id == user_role.role_id))
+        role_obj = role_row.scalar_one_or_none()
+        role_name = role_obj.name if role_obj else None
+        clinic_id = str(user_role.clinic_id) if user_role.clinic_id else None
+
+    # Generate new tokens
+    access_payload = {
+        "user_id": str(user.id),
+        "email": user.email,
+        "role": role_name,
+        "clinic_id": clinic_id,
+        "exp": datetime.now(timezone.utc)
+        + timedelta(minutes=int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 15))),
+    }
+    new_access_token = jwt.encode(
+        access_payload,
+        os.getenv("JWT_SECRET"),
+        algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
+    )
+    new_refresh_token = str(uuid.uuid4())
+
+    # Rotate session
+    session.refresh_token = new_refresh_token
+    session.expires_at = datetime.now(timezone.utc) + timedelta(
+        days=int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", 7))
+    )
+    await db.commit()
+
+    return {
+        "success": True,
+        "data": {
+            "access_token": new_access_token,
+            "refresh_token": new_refresh_token,
+            "token_type": "bearer",
+        },
+    }
+
+
+@router.get("/auth/me")
+async def me(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user.get("user_id")
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Get roles
+    roles_result = await db.execute(
+        select(UserRole).where(UserRole.user_id == user.id)
+    )
+    user_roles = roles_result.scalars().all()
+    roles_data = []
+    for ur in user_roles:
+        role_row = await db.execute(select(Role).where(Role.id == ur.role_id))
+        role_obj = role_row.scalar_one_or_none()
+        roles_data.append({
+            "role": role_obj.name if role_obj else None,
+            "clinic_id": str(ur.clinic_id) if ur.clinic_id else None,
+        })
+
+    # Get clinic membership info
+    clinic_membership = None
+    clinic_member_result = await db.execute(
+        text("SELECT * FROM clinic_members WHERE user_id = :uid LIMIT 1"),
+        {"uid": str(user.id)},
+    )
+    cm_row = clinic_member_result.mappings().first()
+    if cm_row:
+        clinic_membership = {
+            "clinic_id": str(cm_row["clinic_id"]),
+            "role": cm_row["role"],
+            "status": cm_row["status"],
+            "department": cm_row["department"],
+        }
+
+    return {
+        "success": True,
+        "data": {
+            "id": str(user.id),
+            "email": user.email,
+            "full_name": user.full_name,
+            "phone": user.phone,
+            "status": user.status.value,
+            "mfa_enabled": user.mfa_enabled,
+            "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
+            "accepted_terms_at": user.accepted_terms_at.isoformat() if user.accepted_terms_at else None,
+            "roles": roles_data,
+            "clinic_membership": clinic_membership,
+            "created_at": user.created_at.isoformat(),
+        },
+    }
+
+
+@router.post("/auth/set-password")
+async def set_password(body: SetPasswordBody, db: AsyncSession = Depends(get_db)):
+    # Validate invitation token
+    result = await db.execute(
+        select(Invitation).where(Invitation.token == body.token)
+    )
+    invitation = result.scalar_one_or_none()
+    if not invitation:
+        raise HTTPException(status_code=400, detail="Invalid invitation token")
+    if invitation.accepted_at:
+        raise HTTPException(status_code=400, detail="Invitation already accepted")
+    if invitation.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Invitation expired")
+
+    # Find or create user
+    user_result = await db.execute(
+        select(User).where(User.email == invitation.email)
+    )
+    user = user_result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Hash and store password
+    hashed = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+    user.password_hash = hashed
+    user.status = UserStatus.active
+
+    # Mark invitation accepted
+    invitation.accepted_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    return {"success": True, "data": {"message": "Password set successfully"}}
+
+
+@router.post("/auth/mfa/setup")
+async def mfa_setup(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user.get("user_id")
+    secret = pyotp.random_base32()
+
+    device = MFADevice(
+        user_id=user_id,
+        totp_secret=secret,
+        is_verified=False,
+    )
+    db.add(device)
+    await db.commit()
+
+    otpauth_url = pyotp.totp.TOTP(secret).provisioning_uri(
+        name=current_user.get("email", ""),
+        issuer_name="DermaCare",
+    )
+
+    return {
+        "success": True,
+        "data": {"secret": secret, "otpauth_url": otpauth_url},
+    }
+
+
+@router.post("/auth/mfa/verify")
+async def mfa_verify(
+    body: MFAVerifyBody,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user.get("user_id")
+
+    # Get unverified MFA device
+    result = await db.execute(
+        select(MFADevice).where(
+            MFADevice.user_id == user_id, MFADevice.is_verified == False
+        )
+    )
+    device = result.scalar_one_or_none()
+    if not device:
+        raise HTTPException(status_code=404, detail="No MFA device pending verification")
+
+    # Verify TOTP code
+    totp = pyotp.TOTP(device.totp_secret)
+    if not totp.verify(body.code):
+        raise HTTPException(status_code=400, detail="Invalid TOTP code")
+
+    # Mark verified
+    device.is_verified = True
+
+    # Update user
+    user_result = await db.execute(select(User).where(User.id == user_id))
+    user = user_result.scalar_one_or_none()
+    if user:
+        user.mfa_enabled = True
+
+    await db.commit()
+    return {"success": True, "data": {"message": "MFA verified and enabled"}}
+
+
+@router.post("/auth/password/forgot")
+async def forgot_password(body: ForgotPasswordBody, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.email == body.email))
+    user = result.scalar_one_or_none()
+    if not user:
+        # Return success even if user not found (security best practice)
+        return {"success": True, "data": {"message": "Reset email sent"}}
+
+    token = str(uuid.uuid4())
+    reset_token = PasswordResetToken(
+        user_id=user.id,
+        token=token,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        used=False,
+    )
+    db.add(reset_token)
+    await db.commit()
+
+    send_password_reset_email.delay(str(user.id), token)
+
+    return {"success": True, "data": {"message": "Reset email sent"}}
+
+
+@router.post("/auth/password/reset")
+async def reset_password(body: ResetPasswordBody, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(PasswordResetToken).where(PasswordResetToken.token == body.token)
+    )
+    reset_token = result.scalar_one_or_none()
+    if not reset_token:
+        raise HTTPException(status_code=400, detail="Invalid reset token")
+    if reset_token.used:
+        raise HTTPException(status_code=400, detail="Token already used")
+    if reset_token.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Token expired")
+
+    # Update user password
+    user_result = await db.execute(
+        select(User).where(User.id == reset_token.user_id)
+    )
+    user = user_result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    hashed = bcrypt.hashpw(body.new_password.encode(), bcrypt.gensalt()).decode()
+    user.password_hash = hashed
+    reset_token.used = True
+    await db.commit()
+
+    return {"success": True, "data": {"message": "Password reset successfully"}}
+
+
+@router.post("/auth/invites/accept")
+async def accept_invite(body: InviteAcceptBody, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(Invitation).where(Invitation.token == body.token)
+    )
+    invitation = result.scalar_one_or_none()
+    if not invitation:
+        raise HTTPException(status_code=400, detail="Invalid invitation token")
+    if invitation.accepted_at:
+        raise HTTPException(status_code=400, detail="Invitation already accepted")
+    if invitation.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Invitation expired")
+
+    # Find user
+    user_result = await db.execute(
+        select(User).where(User.email == invitation.email)
+    )
+    user = user_result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Insert clinic_members row if clinic_id is present
+    if invitation.clinic_id:
+        now = datetime.now(timezone.utc)
+        await db.execute(
+            text(
+                "INSERT INTO clinic_members (id, clinic_id, user_id, role, status, invite_state, joined_at, created_at, updated_at) "
+                "VALUES (:id, :clinic_id, :user_id, :role, 'active', 'accepted', :now, :now, :now)"
+            ),
+            {
+                "id": str(uuid.uuid4()),
+                "clinic_id": str(invitation.clinic_id),
+                "user_id": str(user.id),
+                "role": invitation.role,
+                "now": now,
+            },
+        )
+
+    invitation.accepted_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    return {"success": True, "data": {"message": "Invitation accepted"}}
+
+
+@router.post("/auth/onboarding/accept-terms")
+async def accept_terms(
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user.get("user_id")
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.accepted_terms_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    return {"success": True, "data": {"message": "Terms accepted"}}
+
+
+@router.post("/auth/onboarding/confirm-role")
+async def confirm_role(
+    body: ConfirmRoleBody,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user.get("user_id")
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if body.full_name is not None:
+        user.full_name = body.full_name
+    if body.phone is not None:
+        user.phone = body.phone
+    await db.commit()
+
+    return {"success": True, "data": {"message": "Role confirmed"}}

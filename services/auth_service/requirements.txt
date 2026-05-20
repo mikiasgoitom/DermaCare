@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+alembic
+pydantic-settings
+httpx
+python-multipart
+celery
+redis
+bcrypt
+PyJWT
+pyotp

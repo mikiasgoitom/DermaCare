@@ -1,0 +1,177 @@
+# ---------------------------------------------------------------------------
+# OS
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+*.egg
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Pyenv
+.python-version
+
+# virtualenv
+venv/
+ENV/
+env/
+.env/
+.venv/
+env.bak/
+venv.bak/
+
+# PyInstaller
+#  Usually these files are written by a python script from a template
+#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+*.manifest
+*.spec
+
+# Installer artifacts
+pip-wheel-metadata/
+share/python-wheels/
+
+# Distribution archives
+*.egg-info/
+*.egg
+
+# Mypy
+.mypy_cache/
+
+# Pyre
+.pyre/
+
+# Ruff
+.ruff_cache/
+
+# ---------------------------------------------------------------------------
+# Environment files
+# ---------------------------------------------------------------------------
+# dotenv
+.env
+.env.*
+
+# ---------------------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------------------
+logs/
+*.log
+*.log.*
+
+# ---------------------------------------------------------------------------
+# IDEs and editors
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+/.history/
+
+# JetBrains Rider
+/.idea/
+
+# Visual Studio Code settings (local)
+.vscode/*
+!.vscode/extensions.json
+
+# ---------------------------------------------------------------------------
+# Docker
+# ---------------------------------------------------------------------------
+# Ignore local Docker environment files and secrets
+.dockerignore
+.env.local
+docker-compose.override.yml
+docker-compose.*.local.yml
+
+# Docker volumes and generated artifacts
+postgres_data/
+node_modules/
+
+# ---------------------------------------------------------------------------
+# Node / Frontend
+# ---------------------------------------------------------------------------
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+pnpm-lock.yaml
+
+# ---------------------------------------------------------------------------
+# Project-specific: storage, uploads, ML weights
+# ---------------------------------------------------------------------------
+# Ignore uploaded license documents and other runtime-generated storage
+services/**/app/storage/
+services/**/app/storage/*
+
+# Ignore ML weights (large binaries) — keep .gitkeep if present
+services/ai_service/app/ml/weights/
+services/ai_service/app/ml/weights/*
+!services/ai_service/app/ml/weights/.gitkeep
+
+# Ignore local media/cache used by tests or runtime
+tmp/
+var/
+
+# ---------------------------------------------------------------------------
+# Celery
+# ---------------------------------------------------------------------------
+celerybeat-schedule
+celerybeat.pid
+
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+# Ignore local DB files
+*.db
+*.sqlite3
+
+# ---------------------------------------------------------------------------
+# Machine-specific
+# ---------------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Icon?
+
+# End of file
