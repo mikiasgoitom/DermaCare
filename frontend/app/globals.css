@@ -1,0 +1,237 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+
+
+
+:root {
+  --background: #f8f9ff;
+  --foreground: #121c2a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-surface: #f8f9ff;
+  --color-surface-bright: #f8f9ff;
+  --color-surface-dim: #d0daee;
+  --color-surface-variant: #d9e3f7;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #eff3ff;
+  --color-surface-container: #e6eeff;
+  --color-surface-container-high: #dfe9fc;
+  --color-surface-container-highest: #d9e3f7;
+  --color-surface-tint: #465e8b;
+
+  --color-primary: #001637;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #0d2b55;
+  --color-on-primary-container: #7a93c3;
+  --color-primary-fixed: #d7e3ff;
+  --color-primary-fixed-dim: #aec7fa;
+  --color-on-primary-fixed: #001b3f;
+  --color-on-primary-fixed-variant: #2d4772;
+  --color-inverse-primary: #aec7fa;
+
+  --color-secondary: #0060a8;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #5da9fe;
+  --color-on-secondary-container: #003d6d;
+  --color-secondary-fixed: #d2e4ff;
+  --color-secondary-fixed-dim: #a1c9ff;
+  --color-on-secondary-fixed: #001c38;
+  --color-on-secondary-fixed-variant: #004880;
+
+  --color-tertiary: #001c12;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #003323;
+  --color-on-tertiary-container: #2aa67c;
+  --color-tertiary-fixed: #86f8c9;
+  --color-tertiary-fixed-dim: #68dbae;
+  --color-on-tertiary-fixed: #002115;
+  --color-on-tertiary-fixed-variant: #00513a;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-outline: #747780;
+  --color-outline-variant: #c4c6d0;
+
+  --color-on-surface: #121c2a;
+  --color-on-surface-variant: #44474f;
+  --color-inverse-surface: #273140;
+  --color-inverse-on-surface: #ebf1ff;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+/* For headings and accent numbers */
+h1, h2, h3, h4, .font-display, .stats-number, .brand-font {
+  font-family: 'Space Grotesk', sans-serif;
+}
+.data-text {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+/* ── Animations ────────────────────────────────────────────────────────────── */
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slidePanel {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+@keyframes checkPop {
+  0%   { transform: scale(0); }
+  60%  { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+@keyframes toastIn {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+/* ── Animation utility classes ─────────────────────────────────────────────── */
+
+.animate-fade-up   { animation: fadeUp    0.5s ease forwards; }
+.animate-fade-in   { animation: fadeIn    0.4s ease forwards; }
+.animate-slide-panel { animation: slidePanel 0.28s ease; }
+.animate-check-pop { animation: checkPop  0.5s ease; }
+.animate-toast     { animation: toastIn   0.3s ease; }
+
+/* ── Landing page utilities ───────────────────────────────────────────────── */
+
+.clip-hero { clip-path: polygon(0 0, 100% 0, 100% 92%, 0 100%); }
+.clip-trust { clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 94%); }
+.glow-teal { box-shadow: 0 0 40px rgba(0, 102, 204, 0.15), 0 0 80px rgba(0, 102, 204, 0.06); }
+.glow-teal-sm { box-shadow: 0 0 20px rgba(0, 102, 204, 0.2); }
+.text-gradient {
+  background: linear-gradient(135deg, #7fdfe3 15%, #6dd5ff 50%, #0099ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.border-gradient {
+  background: linear-gradient(#040d1a, #040d1a) padding-box, linear-gradient(135deg, #0099ff, #003d7a) border-box;
+  border: 1px solid transparent;
+}
+.card-hover {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.card-hover:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 60px rgba(0, 102, 204, 0.1);
+}
+.line-anim {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawLine 2s ease forwards;
+}
+.fade-up {
+  opacity: 0;
+  transform: translateY(30px);
+  animation: fadeUpLanding 0.8s ease forwards;
+}
+.scan-line {
+  animation: scan 3s linear infinite;
+}
+.pulse-ring {
+  animation: pulseRing 2.5s ease-out infinite;
+}
+.shimmer {
+  background: linear-gradient(90deg, transparent, rgba(0, 102, 204, 0.04), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 3s infinite;
+}
+.noise-overlay {
+  position: relative;
+}
+.noise-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E");
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+@keyframes drawLine {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes fadeUpLanding {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scan {
+  0%, 100% { top: 0; opacity: 0.6; }
+  50% { top: 100%; opacity: 0.2; }
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ── Reusable interaction classes ──────────────────────────────────────────── */
+
+.card-lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+.row-hover:hover {
+  background: #f8fafd;
+}
+
+.row-selected {
+  background: #f0f4ff;
+  border-left: 3px solid #0d2444;
+}
+
+.fade-in {
+  animation: fadeUp 0.45s ease both;
+}
+
+.input-focus:focus {
+  outline: none;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13,148,136,0.1);
+}
+
+.toast-anim {
+  animation: toastIn 0.3s ease;
+}
