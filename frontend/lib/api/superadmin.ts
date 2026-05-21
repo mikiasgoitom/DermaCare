@@ -7,6 +7,8 @@ export interface SuperAdminAdmin {
   phone?: string;
   status?: string;
   created_at?: string;
+  clinic_id?: string;
+  clinic_name?: string;
 }
 
 type BackendAdmin = {
@@ -16,6 +18,8 @@ type BackendAdmin = {
   phone?: string;
   status?: string;
   created_at?: string;
+  clinic_id?: string;
+  clinic_name?: string;
 };
 
 function mapAdmin(admin: BackendAdmin): SuperAdminAdmin {
@@ -26,18 +30,45 @@ function mapAdmin(admin: BackendAdmin): SuperAdminAdmin {
     phone: admin.phone,
     status: admin.status,
     created_at: admin.created_at,
+    clinic_id: admin.clinic_id,
+    clinic_name: admin.clinic_name,
   };
 }
 
 export const getSuperAdmins = (): Promise<SuperAdminAdmin[]> =>
-  apiFetch<BackendAdmin[]>("/super-admin/admins").then((items) => items.map(mapAdmin));
+  apiFetch<BackendAdmin[]>("/super-admin/admins").then((items) =>
+    items.map(mapAdmin),
+  );
 
-export const createSuperAdmin = (payload: { full_name: string; email: string; phone?: string; clinic_id?: string; }) =>
+export const getClinicAdmins = (params?: {
+  clinic_id?: string;
+  page?: number;
+  limit?: number;
+}): Promise<SuperAdminAdmin[]> => {
+  const query = new URLSearchParams();
+  if (params?.clinic_id) query.set("clinic_id", params.clinic_id);
+  if (params?.page !== undefined) query.set("page", String(params.page));
+  if (params?.limit !== undefined) query.set("limit", String(params.limit));
+  const suffix = query.toString();
+  return apiFetch<BackendAdmin[]>(
+    `/super-admin/admins/clinic-admins${suffix ? `?${suffix}` : ""}`,
+  ).then((items) => items.map(mapAdmin));
+};
+
+export const createSuperAdmin = (payload: {
+  full_name: string;
+  email: string;
+  phone?: string;
+  clinic_id?: string;
+}) =>
   apiFetch<{
     user_id: string;
     invitation_token: string;
     message: string;
-  }>("/super-admin/admins", { method: "POST", body: JSON.stringify(payload) }).then((result) => ({
+  }>("/super-admin/admins", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  }).then((result) => ({
     id: result.user_id,
     full_name: payload.full_name,
     email: payload.email,

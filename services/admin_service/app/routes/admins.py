@@ -108,6 +108,72 @@ async def list_admins(
     }
 
 
+@router.get("/clinic-admins")
+async def list_clinic_admins(
+    clinic_id: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_role("super_admin")),
+):
+    offset = (page - 1) * limit
+    params: dict = {"offset": offset, "limit": limit}
+    clinic_filter = ""
+
+    if clinic_id:
+        clinic_filter = " AND ur.clinic_id::text = :clinic_id"
+        params["clinic_id"] = clinic_id
+
+    count_r = await db.execute(
+        text(
+            "SELECT COUNT(*) FROM users u "
+            "INNER JOIN user_roles ur ON ur.user_id = u.id "
+            "INNER JOIN roles r ON r.id = ur.role_id "
+            "WHERE r.name = 'clinic_admin'"
+            f"{clinic_filter}"
+        ),
+        params,
+    )
+    total = count_r.scalar() or 0
+
+    r = await db.execute(
+        text(
+            "SELECT u.id, u.email, u.full_name, u.phone, u.status, u.last_login_at, u.created_at, "
+            "ur.clinic_id, c.clinic_name, c.display_name "
+            "FROM users u "
+            "INNER JOIN user_roles ur ON ur.user_id = u.id "
+            "INNER JOIN roles r ON r.id = ur.role_id "
+            "LEFT JOIN clinics c ON c.id = ur.clinic_id "
+            "WHERE r.name = 'clinic_admin' "
+            f"{clinic_filter}"
+            " ORDER BY u.created_at DESC OFFSET :offset LIMIT :limit"
+        ),
+        params,
+    )
+    rows = r.mappings().all()
+
+    data = [
+        {
+            "id": str(row["id"]),
+            "email": row["email"],
+            "full_name": row["full_name"],
+            "phone": row["phone"],
+            "status": row["status"],
+            "clinic_id": str(row["clinic_id"]) if row["clinic_id"] else None,
+            "clinic_name": row["clinic_name"] or row["display_name"],
+            "last_login_at": row["last_login_at"].isoformat() if row["last_login_at"] else None,
+            "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        }
+        for row in rows
+    ]
+
+    return {
+        "success": True,
+        "data": data,
+        "meta": {"page": page, "limit": limit, "total": total},
+    }
+
+
 @router.get("/{id}")
 async def get_admin(
     id: str,
