@@ -14,8 +14,5 @@ export interface MetricsResponse {
 }
 
 export const getMetrics = async (): Promise<MetricsResponse> => {
-  const res = await apiFetch("/metrics");
-  // backend returns { success: true, data: {...} }
-  if (res && res.data) return res.data as MetricsResponse;
-  return (res as MetricsResponse) || {};
+  return apiFetch<MetricsResponse>("/metrics");
 };
