@@ -103,11 +103,13 @@ export default function ClinicsPage() {
     setSubmitting(true);
     try {
       const newClinic = await onboardClinic({
-        full_name: formData.fullName,
-        professional_email: formData.adminEmail,
-        license_number: "HC-PENDING",
         clinic_name: formData.clinicName,
-        department: formData.department,
+        display_name: formData.clinicName,
+        admin_email: formData.adminEmail,
+        admin_full_name: formData.fullName,
+        license_number: "HC-PENDING",
+        region: "",
+        city: "",
       });
       setClinics([...clinics, newClinic]);
       setShowModal(false);

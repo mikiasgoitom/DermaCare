@@ -1,35 +1,67 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Check as IconCheck, Save as IconSave, Camera as IconCamera } from "lucide-react";
-import { getMe, type UserProfile } from "@/lib/api/auth";
+import { getMe, updateProfile, type UserProfile } from "@/lib/api/auth";
 
 export default function ProfilePage() {
   const [fullName, setFullName] = useState("");
-  const [phone,    setPhone]    = useState("");
-  const [saved,    setSaved]    = useState(false);
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let mounted = true;
+
     const load = async () => {
       try {
         const me: UserProfile = await getMe();
+        if (!mounted) return;
+
         setFullName(me.full_name || "");
+        setPhone(me.phone || "");
         setEmail(me.email || "");
       } catch (err) {
-        // ignore - keep defaults
+        if (mounted) {
+          setError(err instanceof Error ? err.message : "Failed to load profile");
+        }
+      } finally {
+        if (mounted) setLoading(false);
       }
     };
+
     void load();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await updateProfile({ full_name: fullName, phone });
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save profile");
+    } finally {
+      setSaving(false);
+    }
   };
+
   return (
     <div className="bg-[#f4f7fb] rounded-xl p-6 flex-1">
       <p className="text-[10px] text-gray-400 uppercase tracking-widest font-semibold mb-5">Profile Settings</p>
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
       <div className="flex items-center gap-4 mb-7">
         <div className="relative shrink-0">
           <div className="w-16 h-16 rounded-xl overflow-hidden border-2 border-white shadow-md bg-teal-100">
@@ -50,8 +82,8 @@ export default function ProfilePage() {
           </div>
         </div>
         <div>
-          <p className="font-bold text-[#0f2744] text-base leading-tight">{fullName || "Clinician"}</p>
-          <p className="text-xs text-gray-400 mt-0.5">{email}</p>
+          <p className="font-bold text-[#0f2744] text-base leading-tight">{loading ? "Loading profile..." : fullName || "Clinician"}</p>
+          <p className="text-xs text-gray-400 mt-0.5">{email || "—"}</p>
         </div>
       </div>
 
@@ -63,7 +95,7 @@ export default function ProfilePage() {
         </div>
         <div>
           <label className="block text-xs text-gray-500 font-medium mb-1.5">Email (Read-only)</label>
-          <input value="a.thorne@stjude.med" readOnly
+          <input value={email} readOnly
             className="w-full px-3 py-2.5 text-sm bg-gray-100 border border-gray-200 rounded-lg text-gray-400 cursor-not-allowed" />
         </div>
       </div>
@@ -74,11 +106,11 @@ export default function ProfilePage() {
       </div>
 
       <div className="flex justify-end">
-        <button onClick={handleSave}
-          className={`flex items-center gap-2 text-sm font-bold px-6 py-2.5 rounded-xl shadow transition-all active:scale-95 ${
+        <button onClick={() => void handleSave()} disabled={saving}
+          className={`flex items-center gap-2 text-sm font-bold px-6 py-2.5 rounded-xl shadow transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
             saved ? "bg-teal-500 text-white" : "bg-blue-900 hover:bg-blue-700 text-white"
           }`}>
-          {saved ? <><IconCheck /> Saved!</> : <><IconSave /> Save Changes</>}
+          {saving ? <><IconSave /> Saving...</> : saved ? <><IconCheck /> Saved!</> : <><IconSave /> Save Changes</>}
         </button>
       </div>
     </div>

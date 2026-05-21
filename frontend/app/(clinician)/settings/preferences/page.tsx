@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown as IconChevronDown } from "lucide-react";
+import { getPreferences, updatePreferences } from "@/lib/api/auth";
 
 function Toggle({ value, onChange }: { value: boolean; onChange: () => void }) {
   return (
@@ -16,6 +17,31 @@ export default function PreferencesPage() {
   const [theme,  setTheme]  = useState("System");
   const [lang,   setLang]   = useState("English");
   const [notifs, setNotifs] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const prefs = await getPreferences();
+        setTheme((prefs.theme as string) || "System");
+        setLang((prefs.language as string) || "English");
+        const notifications = prefs.notification_preferences as Record<string, unknown> | undefined;
+        if (notifications && typeof notifications.email_enabled === "boolean") {
+          setNotifs(Boolean(notifications.email_enabled));
+        }
+      } catch {
+        // keep defaults
+      }
+    };
+    void load();
+  }, []);
+
+  const handleSave = async () => {
+    await updatePreferences({
+      theme,
+      language: lang,
+      notification_preferences: { email_enabled: notifs },
+    });
+  };
 
   return (
     <div className="bg-[#f4f7fb] rounded-xl p-6 flex-1 space-y-5">
@@ -44,6 +70,11 @@ export default function PreferencesPage() {
             <p className="text-xs text-gray-400">Receive case update summaries</p>
           </div>
           <Toggle value={notifs} onChange={() => setNotifs(!notifs)} />
+        </div>
+        <div className="flex justify-end pt-1">
+          <button onClick={() => void handleSave()} className="bg-blue-900 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2 rounded-lg transition-all active:scale-95">
+            Save Preferences
+          </button>
         </div>
       </div>
     </div>

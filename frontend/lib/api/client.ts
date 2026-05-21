@@ -1,8 +1,16 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+const BASE_URL = "http://16.170.250.64:8080";
+export const API_BASE_URL = BASE_URL;
 
 // Track if we're currently refreshing to avoid multiple refresh attempts
 let isRefreshing = false;
 let refreshPromise: Promise<string | null> | null = null;
+
+export interface ApiEnvelope<T = unknown> {
+  success?: boolean;
+  data?: T;
+  meta?: unknown;
+  error?: unknown;
+}
 
 /**
  * Get access token from storage
@@ -62,8 +70,8 @@ async function refreshAccessToken(): Promise<string | null> {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${refreshToken}`,
         },
+        body: JSON.stringify({ refresh_token: refreshToken }),
       });
 
       if (!response.ok) {
@@ -114,11 +122,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch(
+export async function apiFetch<T = unknown>(
   endpoint: string,
   options: RequestInit = {},
   retried = false
-) {
+) : Promise<T> {
   const accessToken = getAccessToken();
   const isFormData = options.body instanceof FormData;
 
@@ -157,5 +165,11 @@ export async function apiFetch(
     throw new ApiError(errorMessage, res.status, errorData);
   }
 
-  return res.json();
+  const payload = await res.json();
+
+  if (payload && typeof payload === "object" && "data" in payload) {
+    return (payload as ApiEnvelope<T>).data as T;
+  }
+
+  return payload as T;
 }

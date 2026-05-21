@@ -53,14 +53,14 @@ export default function AdminsPage() {
         const [a, c] = await Promise.all([getSuperAdmins(), getClinics()]);
         if (!mounted) return;
         // map backend shape to UI shape
-        const mapped: ClinicAdmin[] = (a || []).map((x: SuperAdminAdmin, i: number) => ({
+        const mapped: ClinicAdmin[] = (a || []).map((x: SuperAdminAdmin) => ({
           id: x.id,
           name: x.full_name,
           email: x.email,
-          phone: "",
+          phone: x.phone || "",
           profId: "",
-          clinic: (c || []).find(cl => cl.id === x.clinic_id)?.name || "",
-          clinicId: x.clinic_id,
+          clinic: "Platform",
+          clinicId: "",
           dept: "",
           status: (x.status as AdminStatus) || "active",
           mfa: false,
@@ -88,18 +88,21 @@ export default function AdminsPage() {
   });
 
   const handleInvite = async () => {
-    if (!inviteForm.full_name || !inviteForm.email || !inviteForm.clinic_id) return showToast("Please fill all fields");
+    if (!inviteForm.full_name || !inviteForm.email) return showToast("Please fill all required fields");
     setSubmitting(true);
     try {
-      const created = await createSuperAdmin(inviteForm);
+      const created = await createSuperAdmin({
+        full_name: inviteForm.full_name,
+        email: inviteForm.email,
+      });
       setAdmins((s) => [...s, {
         id: created.id,
         name: created.full_name,
         email: created.email,
-        phone: "",
+        phone: created.phone || "",
         profId: "",
-        clinic: clinics.find(cl => cl.id === created.clinic_id)?.name || "",
-        clinicId: created.clinic_id,
+        clinic: "Platform",
+        clinicId: "",
         dept: "",
         status: created.status as AdminStatus || "pending_activation",
         mfa: false,
@@ -141,11 +144,11 @@ export default function AdminsPage() {
               <h1 className="text-2xl font-bold text-slate-800" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>Clinic Admins</h1>
               <p className="text-sm text-slate-400 mt-0.5">Manage all clinic-level administrators across the platform.</p>
             </div>
-            <button onClick={() => setModal(true)}
+            {/* <button onClick={() => setModal(true)}
               className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl text-white transition-all hover:opacity-90 active:scale-95"
               style={{ background: "linear-gradient(135deg, #7c3aed, #4f46e5)", boxShadow: "0 4px 16px rgba(124,58,237,0.25)", fontFamily: "'Space Grotesk', sans-serif" }}>
               + Invite Clinic Admin
-            </button>
+            </button> */}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-4 border-l-4" style={{ borderLeftColor: "#7c3aed" }}>
