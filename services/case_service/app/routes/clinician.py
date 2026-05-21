@@ -45,7 +45,7 @@ router = APIRouter(
 # ---------- Request Bodies ----------
 
 class ReviewBody(BaseModel):
-    status: str  # reviewed / flagged / follow_up_required
+    status: ReviewStatus  # reviewed / flagged / follow_up_required
     clinical_notes: Optional[str] = None
     secondary_review_requested: bool = False
 
@@ -369,10 +369,10 @@ async def create_analysis(
         "success": True,
         "data": {
             "id": str(case.id),
-            "status": case.status.value,
+            "status": case.status.value if case.status is not None else None,
             "predicted_condition": case.predicted_condition,
             "confidence_score": case.confidence_score,
-            "risk_level": case.risk_level.value if case.risk_level else None,
+            "risk_level": case.risk_level.value if case.risk_level is not None else None,
             "iqa_score": case.iqa_score,
             "iqa_passed": case.iqa_passed,
             "predictions": predictions_data,
@@ -431,7 +431,7 @@ async def get_analysis(
             "status": case.status.value if case.status else None,
             "predicted_condition": case.predicted_condition,
             "confidence_score": case.confidence_score,
-            "risk_level": case.risk_level.value if case.risk_level else None,
+            "risk_level": case.risk_level.value if case.risk_level is not None else None,
             "iqa_score": case.iqa_score,
             "iqa_passed": case.iqa_passed,
             "notes": case.notes,
