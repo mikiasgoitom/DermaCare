@@ -10,6 +10,20 @@ export default function SuperAdminDashboard() {
   const [activity, setActivity] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
 
+  const stats: Array<[string, number | string]> = summary
+    ? [
+        ["Active Clinics", summary.active_clinics],
+        ["Suspended Clinics", summary.suspended_clinics],
+        ["Total Analyses", summary.total_analyses],
+        ["Total Users", summary.total_users],
+      ]
+    : [
+        ["Active Clinics", "—"],
+        ["Suspended Clinics", "—"],
+        ["Total Analyses", "—"],
+        ["Total Users", "—"],
+      ];
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -28,15 +42,6 @@ export default function SuperAdminDashboard() {
     void load();
   }, []);
 
-  const stats = summary
-    ? [
-        ["Active Clinics", summary.active_clinics],
-        ["Suspended Clinics", summary.suspended_clinics],
-        ["Total Analyses", summary.total_analyses],
-        ["Total Users", summary.total_users],
-      ]
-    : [];
-
   return (
     <div className="flex min-h-screen" style={{ fontFamily: "'DM Sans', system-ui, sans-serif", background: "#f4f7fb" }}>
       <main className="flex-1 px-8 py-7 overflow-auto space-y-6">
@@ -53,7 +58,7 @@ export default function SuperAdminDashboard() {
         </div>
 
         <div className="grid grid-cols-4 gap-4">
-          {(loading ? Array.from({ length: 4 }) : stats).map((item, index) => (
+          {stats.map((item, index) => (
             <div key={index} className="bg-white rounded-xl p-5 shadow-sm border-l-4" style={{ borderLeftColor: "#0d2444" }}>
               {loading ? (
                 <div className="flex items-center justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-blue-600" /></div>
