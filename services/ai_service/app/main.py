@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.ml.yolo_model import YOLO26mModel
+from app.ml.yolo_inference import YOLOClassifier
 from app.ml.iqa import ImageQualityAssessor
 from app.ml.gradcam import GradCAMAnalyzer
 from app.routes import inference, gradcam
@@ -13,7 +13,7 @@ from app.routes import inference, gradcam
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     weights = os.getenv("YOLO_WEIGHTS_PATH", "/app/app/ml/weights/yolo26m.pt")
-    yolo = YOLO26mModel.get()
+    yolo = YOLOClassifier.get()
     if os.path.exists(weights):
         yolo.load_model(weights)
     app.state.yolo_model = yolo

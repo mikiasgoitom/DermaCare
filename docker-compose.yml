@@ -1,96 +1,174 @@
-version: "3.9"
+x-restart: &restart-policy
+  restart: unless-stopped
+
+networks:
+  dermacare_net:
+    driver: bridge
 
 services:
   frontend:
     build: ./frontend
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
+    expose:
+      - "3000"
+    networks:
+      - dermacare_net
     depends_on:
       - gateway
+    <<: *restart-policy
 
   gateway:
     build: ./gateway
+    # Expose container port 80 to a configurable host port to avoid
+    # requiring root on the host or conflicting with existing services.
+    # Set GATEWAY_PORT in your .env (default 8080).
     ports:
-      - "80:80"
+      - "${GATEWAY_PORT:-8080}:80"
+    expose:
+      - "80"
+    networks:
+      - dermacare_net
     depends_on:
       - auth-service
       - clinic-service
       - case-service
       - ai-service
       - admin-service
+    <<: *restart-policy
 
   auth-service:
     build:
       context: .
       dockerfile: services/auth_service/Dockerfile
     env_file: .env
-    ports:
-      - "8001:8001"
+    expose:
+      - "8001"
     volumes:
+      # Development mounts; remove in production
       - ./shared:/app/shared
       - ./services/auth_service/app:/app/app
+    networks:
+      - dermacare_net
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    <<: *restart-policy
 
   clinic-service:
     build:
       context: .
       dockerfile: services/clinic_service/Dockerfile
     env_file: .env
-    ports:
-      - "8002:8002"
+    expose:
+      - "8002"
     volumes:
       - ./shared:/app/shared
       - ./services/clinic_service/app:/app/app
+      - ./services/clinic_service/app/storage:/app/app/storage
+    networks:
+      - dermacare_net
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8002/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    <<: *restart-policy
 
   case-service:
     build:
       context: .
       dockerfile: services/case_service/Dockerfile
     env_file: .env
-    ports:
-      - "8003:8003"
+    expose:
+      - "8003"
     volumes:
       - ./shared:/app/shared
       - ./services/case_service/app:/app/app
+    networks:
+      - dermacare_net
     depends_on:
-      - db
-      - redis
-      - ai-service
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8003/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    <<: *restart-policy
 
   ai-service:
     build:
       context: .
       dockerfile: services/ai_service/Dockerfile
     env_file: .env
-    ports:
-      - "8004:8004"
+    expose:
+      - "8004"
     volumes:
       - ./shared:/app/shared
-      - ./services/ai_service/app:/app/app
+      # weights should be mounted in production and not committed to git
+      - ./services/ai_service/app/ml/weights:/app/app/ml/weights:rw
+    networks:
+      - dermacare_net
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ["CMD", "curl", "-fsS", "http://127.0.0.1:8004/api/v1/inference/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    <<: *restart-policy
 
   admin-service:
     build:
       context: .
       dockerfile: services/admin_service/Dockerfile
     env_file: .env
-    ports:
-      - "8005:8005"
+    expose:
+      - "8005"
     volumes:
       - ./shared:/app/shared
       - ./services/admin_service/app:/app/app
+    networks:
+      - dermacare_net
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8005/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    <<: *restart-policy
 
   db:
     image: postgres:16-alpine
+    env_file: .env
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -98,12 +176,41 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - dermacare_net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -h 127.0.0.1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    <<: *restart-policy
+
+  pgadmin:
+    image: dpage/pgadmin4:7
+    env_file: .env
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - dermacare_net
+    depends_on:
+      - db
+    <<: *restart-policy
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    networks:
+      - dermacare_net
+    <<: *restart-policy
 
   worker:
     build:
@@ -114,18 +221,27 @@ services:
     volumes:
       - ./shared:/app/shared
       - ./services/case_service/app:/app/app
+    networks:
+      - dermacare_net
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    <<: *restart-policy
 
   flower:
     image: mher/flower
     ports:
-      - "5555:5555"
+      - "${FLOWER_PORT:-5555}:5555"
     environment:
       - CELERY_BROKER_URL=${REDIS_URL}
+    networks:
+      - dermacare_net
     depends_on:
       - redis
+    <<: *restart-policy
 
 volumes:
   postgres_data:
+  pgadmin_data:

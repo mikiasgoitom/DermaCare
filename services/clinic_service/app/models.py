@@ -1,12 +1,13 @@
 import uuid
 import enum
 from datetime import datetime, timezone
+from typing import Optional, List
 
 from sqlalchemy import (
-    Column, String, Boolean, DateTime, Enum, Text, Float, Integer, ForeignKey,
+    String, Boolean, DateTime, Enum, Text, Float, Integer, ForeignKey, text,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.db import Base
 
@@ -69,33 +70,62 @@ class SubscriptionStatus(str, enum.Enum):
 class Clinic(Base):
     __tablename__ = "clinics"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default="gen_random_uuid()")
-    clinic_name = Column(String(255), nullable=False)
-    display_name = Column(String(255), nullable=True)
-    logo_url = Column(String(500), nullable=True)
-    facility_type = Column(Enum(FacilityType, name="facility_type"), nullable=True)
-    ownership_type = Column(Enum(OwnershipType, name="ownership_type"), nullable=True)
-    year_established = Column(Integer, nullable=True)
-    business_registration_number = Column(String(100), nullable=True)
-    region = Column(String(150), nullable=True)
-    city = Column(String(150), nullable=True)
-    sub_city = Column(String(150), nullable=True)
-    woreda = Column(String(150), nullable=True)
-    kebele = Column(String(150), nullable=True)
-    license_number = Column(String(100), nullable=True)
-    license_issue_date = Column(DateTime(timezone=True), nullable=True)
-    license_expiry_date = Column(DateTime(timezone=True), nullable=True)
-    license_document_path = Column(String(500), nullable=True)
-    status = Column(Enum(ClinicStatus, name="clinic_status"), nullable=False, default=ClinicStatus.pending)
-    plan_id = Column(UUID(as_uuid=True), nullable=True)  # no FK — cross-service ref
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    clinic_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    logo_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    facility_type: Mapped[Optional[FacilityType]] = mapped_column(
+        Enum(FacilityType, name="facility_type"), nullable=True
+    )
+    ownership_type: Mapped[Optional[OwnershipType]] = mapped_column(
+        Enum(OwnershipType, name="ownership_type"), nullable=True
+    )
+    year_established: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    business_registration_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    region: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    city: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    sub_city: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    woreda: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    kebele: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    license_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    license_issue_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    license_expiry_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    license_document_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    status: Mapped[ClinicStatus] = mapped_column(
+        Enum(ClinicStatus, name="clinic_status"),
+        nullable=False,
+        default=ClinicStatus.pending,
+    )
+    plan_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    members = relationship("ClinicMember", back_populates="clinic", cascade="all, delete-orphan")
-    settings = relationship("ClinicSettings", back_populates="clinic", uselist=False, cascade="all, delete-orphan")
-    access_requests = relationship("AccessRequest", back_populates="clinic", cascade="all, delete-orphan")
-    subscription = relationship("Subscription", back_populates="clinic", uselist=False, cascade="all, delete-orphan")
+    members: Mapped[List["ClinicMember"]] = relationship(
+        "ClinicMember", back_populates="clinic", cascade="all, delete-orphan"
+    )
+    settings: Mapped[Optional["ClinicSettings"]] = relationship(
+        "ClinicSettings", back_populates="clinic", uselist=False, cascade="all, delete-orphan"
+    )
+    access_requests: Mapped[List["AccessRequest"]] = relationship(
+        "AccessRequest", back_populates="clinic", cascade="all, delete-orphan"
+    )
+    subscription: Mapped[Optional["Subscription"]] = relationship(
+        "Subscription", back_populates="clinic", uselist=False, cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
         return f"<Clinic {self.clinic_name}>"
@@ -106,19 +136,45 @@ class Clinic(Base):
 class ClinicMember(Base):
     __tablename__ = "clinic_members"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default="gen_random_uuid()")
-    clinic_id = Column(UUID(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(UUID(as_uuid=True), nullable=False, index=True)  # cross-service — no FK
-    role = Column(Enum(MemberRole, name="member_role"), nullable=False)
-    department = Column(String(150), nullable=True)
-    status = Column(Enum(MemberStatus, name="member_status"), nullable=False, default=MemberStatus.active)
-    invite_state = Column(Enum(InviteState, name="invite_state"), nullable=False, default=InviteState.pending)
-    joined_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    role: Mapped[MemberRole] = mapped_column(Enum(MemberRole, name="member_role"), nullable=False)
+    department: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    status: Mapped[MemberStatus] = mapped_column(
+        Enum(MemberStatus, name="member_status"),
+        nullable=False,
+        default=MemberStatus.active,
+    )
+    invite_state: Mapped[InviteState] = mapped_column(
+        Enum(InviteState, name="invite_state"),
+        nullable=False,
+        default=InviteState.pending,
+    )
+    joined_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    clinic = relationship("Clinic", back_populates="members")
+    clinic: Mapped["Clinic"] = relationship("Clinic", back_populates="members")
 
     def __repr__(self):
         return f"<ClinicMember clinic={self.clinic_id} user={self.user_id}>"
@@ -129,17 +185,31 @@ class ClinicMember(Base):
 class ClinicSettings(Base):
     __tablename__ = "clinic_settings"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default="gen_random_uuid()")
-    clinic_id = Column(UUID(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), unique=True, nullable=False)
-    model_confidence_threshold = Column(Float, default=0.7, nullable=False)
-    notification_preferences = Column(JSONB, nullable=True)
-    branding = Column(JSONB, nullable=True)
-    language = Column(String(10), default="en", nullable=False)
-    timezone = Column(String(50), default="UTC", nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    model_confidence_threshold: Mapped[float] = mapped_column(Float, default=0.7, nullable=False)
+    notification_preferences: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    branding: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
+    timezone: Mapped[str] = mapped_column(String(50), default="UTC", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    clinic = relationship("Clinic", back_populates="settings")
+    clinic: Mapped["Clinic"] = relationship("Clinic", back_populates="settings")
 
     def __repr__(self):
         return f"<ClinicSettings clinic={self.clinic_id}>"
@@ -150,23 +220,45 @@ class ClinicSettings(Base):
 class AccessRequest(Base):
     __tablename__ = "access_requests"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default="gen_random_uuid()")
-    user_id = Column(UUID(as_uuid=True), nullable=False, index=True)  # cross-service
-    clinic_id = Column(UUID(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), nullable=False, index=True)
-    license_number = Column(String(100), nullable=True)
-    institution = Column(String(255), nullable=True)
-    role_requested = Column(String(100), nullable=False)
-    department = Column(String(150), nullable=True)
-    document_path = Column(String(500), nullable=True)
-    status = Column(Enum(AccessRequestStatus, name="access_request_status"), nullable=False, default=AccessRequestStatus.pending)
-    review_note = Column(Text, nullable=True)
-    reviewed_by = Column(UUID(as_uuid=True), nullable=True, index=True)
-    reviewed_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    license_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    institution: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    role_requested: Mapped[str] = mapped_column(String(100), nullable=False)
+    department: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    document_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    status: Mapped[AccessRequestStatus] = mapped_column(
+        Enum(AccessRequestStatus, name="access_request_status"),
+        nullable=False,
+        default=AccessRequestStatus.pending,
+    )
+    review_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    clinic = relationship("Clinic", back_populates="access_requests")
+    clinic: Mapped["Clinic"] = relationship("Clinic", back_populates="access_requests")
 
     def __repr__(self):
         return f"<AccessRequest user={self.user_id} clinic={self.clinic_id}>"
@@ -177,20 +269,33 @@ class AccessRequest(Base):
 class Plan(Base):
     __tablename__ = "plans"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default="gen_random_uuid()")
-    name = Column(String(100), nullable=False)
-    description = Column(Text, nullable=True)
-    max_seats = Column(Integer, nullable=False)
-    max_analyses_per_month = Column(Integer, nullable=False)
-    features = Column(JSONB, nullable=True)
-    price_monthly = Column(Float, nullable=False)
-    price_yearly = Column(Float, nullable=False)
-    is_active = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    max_seats: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_analyses_per_month: Mapped[int] = mapped_column(Integer, nullable=False)
+    features: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    price_monthly: Mapped[float] = mapped_column(Float, nullable=False)
+    price_yearly: Mapped[float] = mapped_column(Float, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    subscriptions = relationship("Subscription", back_populates="plan")
+    subscriptions: Mapped[List["Subscription"]] = relationship("Subscription", back_populates="plan")
 
     def __repr__(self):
         return f"<Plan {self.name}>"
@@ -201,20 +306,47 @@ class Plan(Base):
 class Subscription(Base):
     __tablename__ = "subscriptions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default="gen_random_uuid()")
-    clinic_id = Column(UUID(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), unique=True, nullable=False)
-    plan_id = Column(UUID(as_uuid=True), ForeignKey("plans.id", ondelete="SET NULL"), nullable=True, index=True)
-    status = Column(Enum(SubscriptionStatus, name="subscription_status"), nullable=False, default=SubscriptionStatus.trialing)
-    seat_limit = Column(Integer, nullable=True)
-    current_period_start = Column(DateTime(timezone=True), nullable=True)
-    current_period_end = Column(DateTime(timezone=True), nullable=True)
-    billing_status = Column(String(50), nullable=True)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    plan_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("plans.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    status: Mapped[SubscriptionStatus] = mapped_column(
+        Enum(SubscriptionStatus, name="subscription_status"),
+        nullable=False,
+        default=SubscriptionStatus.trialing,
+    )
+    seat_limit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    current_period_start: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_period_end: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    billing_status: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-    clinic = relationship("Clinic", back_populates="subscription")
-    plan = relationship("Plan", back_populates="subscriptions")
+    clinic: Mapped["Clinic"] = relationship("Clinic", back_populates="subscription")
+    plan: Mapped[Optional["Plan"]] = relationship("Plan", back_populates="subscriptions")
 
     def __repr__(self):
         return f"<Subscription clinic={self.clinic_id} plan={self.plan_id}>"

@@ -87,8 +87,8 @@ async def get_clinic_profile(
             "clinic_name": clinic.clinic_name,
             "display_name": clinic.display_name,
             "logo_url": clinic.logo_url,
-            "facility_type": clinic.facility_type.value if clinic.facility_type else None,
-            "ownership_type": clinic.ownership_type.value if clinic.ownership_type else None,
+            "facility_type": clinic.facility_type.value if clinic.facility_type is not None else None,
+            "ownership_type": clinic.ownership_type.value if clinic.ownership_type is not None else None,
             "year_established": clinic.year_established,
             "business_registration_number": clinic.business_registration_number,
             "region": clinic.region,
@@ -97,8 +97,8 @@ async def get_clinic_profile(
             "woreda": clinic.woreda,
             "kebele": clinic.kebele,
             "license_number": clinic.license_number,
-            "license_issue_date": clinic.license_issue_date.isoformat() if clinic.license_issue_date else None,
-            "license_expiry_date": clinic.license_expiry_date.isoformat() if clinic.license_expiry_date else None,
+            "license_issue_date": clinic.license_issue_date.isoformat() if clinic.license_issue_date is not None else None,
+            "license_expiry_date": clinic.license_expiry_date.isoformat() if clinic.license_expiry_date is not None else None,
             "license_document_path": clinic.license_document_path,
             "status": clinic.status.value,
             "created_at": clinic.created_at.isoformat(),
@@ -360,11 +360,11 @@ async def update_member(
         raise HTTPException(status_code=404, detail="Member not found")
 
     if body.role is not None:
-        member.role = body.role
+        member.role = MemberRole(body.role)
     if body.department is not None:
         member.department = body.department
     if body.status is not None:
-        member.status = body.status
+        member.status = MemberStatus(body.status)
     await db.commit()
 
     return {"success": True, "data": {"message": "Member updated"}}

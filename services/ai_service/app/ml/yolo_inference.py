@@ -2,7 +2,6 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 from io import BytesIO
 
-import numpy as np
 from PIL import Image
 
 
@@ -24,21 +23,21 @@ class YOLOPredictionResult:
     raw_output: dict = field(default_factory=dict)
 
 
-class YOLO26mModel:
-    """Singleton YOLO model loader. Loaded once at startup via lifespan."""
+class YOLOClassifier:
+    """Singleton YOLO classifier loader. Loaded once at startup via lifespan."""
 
     _instance = None
     model = None
     device = "cpu"
 
     @classmethod
-    def get(cls) -> "YOLO26mModel":
+    def get(cls) -> "YOLOClassifier":
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance
 
     def load_model(self, weights_path: str) -> None:
-        """Load YOLO model weights from disk."""
+        """Load YOLO classification weights from disk."""
         from ultralytics import YOLO
         import torch
 
@@ -55,7 +54,7 @@ class YOLO26mModel:
         results = self.model(img, verbose=False)
         r = results[0]
 
-        preds = []
+        preds: List[PredictionItem] = []
         names = r.names if hasattr(r, "names") else {}
         probs = r.probs  # classification mode
 
@@ -73,7 +72,7 @@ class YOLO26mModel:
                     )
                 )
         else:
-            # Detection mode — use boxes
+            # Detection mode — use boxes if the model is not in classification mode
             boxes = r.boxes
             for rank, box in enumerate(
                 sorted(boxes, key=lambda b: b.conf, reverse=True)[:5], 1
@@ -121,5 +120,5 @@ class YOLO26mModel:
         return {
             "model_loaded": self.model is not None,
             "device": self.device,
-            "model_version": "yolo26m",
+            "model_version": "yolo_inference",
         }
