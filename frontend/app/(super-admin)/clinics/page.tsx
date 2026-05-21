@@ -60,6 +60,18 @@ const ExternalIcon = () => (
   </svg>
 );
 
+function normalizeClinic(clinic: ClinicType): Clinic {
+  return {
+    id: clinic.id,
+    name: clinic.name,
+    admin_email: clinic.admin_email ?? "",
+    license_number: clinic.license_number ?? "",
+    department: clinic.department ?? "",
+    status: (clinic.status as ClinicStatus) || "pending",
+    created_at: clinic.created_at,
+  };
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function ClinicsPage() {
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -84,7 +96,7 @@ export default function ClinicsPage() {
       setLoading(true);
       try {
         const data = await getClinics();
-        setClinics(data || []);
+        setClinics((data || []).map(normalizeClinic));
       } catch (err: any) {
         console.error(err);
         setError(err?.message || "Failed to load clinics");
@@ -111,7 +123,7 @@ export default function ClinicsPage() {
         region: "",
         city: "",
       });
-      setClinics([...clinics, newClinic]);
+      setClinics((prev) => [...prev, normalizeClinic(newClinic)]);
       setShowModal(false);
       setFormData({ fullName: "", adminEmail: "", clinicName: "", department: "" });
       showToast(`✓ Clinic "${formData.clinicName}" onboarded. Invitation email sent.`);
@@ -126,7 +138,7 @@ export default function ClinicsPage() {
   const handleSuspend = async (clinic: Clinic) => {
     try {
       await suspendClinic(clinic.id);
-      setClinics(clinics.map(c => c.id === clinic.id ? { ...c, status: "suspended" } : c));
+      setClinics((prev) => prev.map(c => c.id === clinic.id ? { ...c, status: "suspended" } : c));
       showToast(`${clinic.name} suspended.`);
     } catch (err: any) {
       showToast(`Error: ${err?.message || "Failed to suspend clinic"}`);
@@ -136,7 +148,7 @@ export default function ClinicsPage() {
   const handleActivate = async (clinic: Clinic) => {
     try {
       await activateClinic(clinic.id);
-      setClinics(clinics.map(c => c.id === clinic.id ? { ...c, status: "active" } : c));
+      setClinics((prev) => prev.map(c => c.id === clinic.id ? { ...c, status: "active" } : c));
       showToast(`${clinic.name} reactivated.`);
     } catch (err: any) {
       showToast(`Error: ${err?.message || "Failed to activate clinic"}`);
@@ -144,7 +156,7 @@ export default function ClinicsPage() {
   };
 
   const filtered = clinics.filter(c => {
-    const matchSearch = !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.admin_email.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = !search || c.name.toLowerCase().includes(search.toLowerCase()) || (c.admin_email ?? "").toLowerCase().includes(search.toLowerCase());
     const matchStatus = statusFilter === "all" || c.status === statusFilter;
     return matchSearch && matchStatus;
   });
