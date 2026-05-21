@@ -4,11 +4,11 @@ import { useState, useEffect, useCallback } from "react";
 import { Search, Filter, MoreVertical, User, LogOut, Plus } from "lucide-react";
 import AddUserDrawer from "./_components/userdrawer";
 import {
-  getClinicians,
-  inviteClinician,
-  updateClinician,
-  deactivateClinician,
-} from "../../../lib/api/clinicians";
+  listClinicMembers,
+  updateClinicMember,
+  suspendClinicMember,
+  type ClinicMember,
+} from "../../../lib/api/admin";
 
 type UIClinician = {
   id: string;
@@ -44,7 +44,7 @@ function UserManagementPage() {
   const fetchClinicians = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getClinicians();
+      const data = await listClinicMembers({ limit: 100 });
       const mapped = data.map((c: any) => ({
         id: c.id,
         username: (c.email || c.full_name || "").split("@")[0].toLowerCase(),
@@ -69,14 +69,14 @@ function UserManagementPage() {
   }, [fetchClinicians]);
 
   const handleCreated = () => {
-    setToast("User invite sent.");
+    setToast("Member invite sent.");
     setTimeout(() => setToast(""), 3500);
     fetchClinicians();
   };
 
   const handleSuspend = async (id: string) => {
     try {
-      await deactivateClinician(id);
+      await suspendClinicMember(id);
       setToast("User suspended.");
       fetchClinicians();
     } catch (err: any) {
@@ -89,7 +89,7 @@ function UserManagementPage() {
     const newRole = window.prompt("Enter new role (e.g. DERMATOLOGIST):");
     if (!newRole) return;
     try {
-      await updateClinician(id, { role: newRole });
+      await updateClinicMember(id, { role: newRole });
       setToast("User updated.");
       fetchClinicians();
     } catch (err: any) {

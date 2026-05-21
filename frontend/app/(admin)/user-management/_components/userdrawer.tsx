@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import { inviteClinician } from "../../../../lib/api/clinicians";
+import { createClinicMember } from "../../../../lib/api/admin";
 import { X,Info ,Shield} from "lucide-react";
 
 
@@ -40,7 +40,7 @@ function AddUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
     if (!canSubmit) return;
     setLoading(true);
     try {
-      await inviteClinician({ email, full_name: fullName, role, department });
+      await createClinicMember({ email, full_name: fullName, role, department });
       setLoading(false);
       setSuccess(true);
       setTimeout(() => {
@@ -103,7 +103,7 @@ function AddUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
                 </svg>
               </div>
               <p className="text-lg font-bold text-slate-800" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>User Created!</p>
-              <p className="text-sm text-slate-400 mt-1.5">Credentials sent to <span className="font-semibold text-slate-600">{email}</span></p>
+              <p className="text-sm text-slate-400 mt-1.5">Invitation sent to <span className="font-semibold text-slate-600">{email}</span></p>
             </div>
           ) : (
             <>
@@ -167,7 +167,7 @@ function AddUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
                 <Info className="w-4 h-4" />
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-teal-700 mb-0.5">Automatic Credentials</p>
-                  <p className="text-xs text-teal-700/70 leading-relaxed">A temporary password and onboarding instructions will be sent to the clinician&apos;s email immediately upon creation.</p>
+                  <p className="text-xs text-teal-700/70 leading-relaxed">An invitation and onboarding instructions will be sent to the member&apos;s email immediately upon creation.</p>
                 </div>
               </div>
 
