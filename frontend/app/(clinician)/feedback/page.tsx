@@ -35,7 +35,7 @@ const WHY_MATTERS = [
 
 
 export default function FeedbackPage() {
-  const [diagnosisId, setDiagnosisId] = useState("");
+  const [caseId, setCaseId] = useState("");
   const [analyses, setAnalyses] = useState<AnalysisResult[]>([]);
   const [category,  setCategory]  = useState("");
   const [rating,    setRating]    = useState(0);
@@ -76,22 +76,23 @@ export default function FeedbackPage() {
       void loadFeedback();
     }
   }, [section]);
-  const canSubmit = diagnosisId !== "" && category !== "" && rating > 0 && message.trim().length >= 10;
+  const canSubmit = caseId !== "" && category !== "" && rating > 0 && message.trim().length >= 10;
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setIsLoading(true);
     setError(null);
     try {
-      const feedbackText = `[${category}] ${message}`;
       await submitFeedback({
-        diagnosis_id: diagnosisId,
+        case_id: caseId,
+        category,
         rating,
-        comments: feedbackText,
+        message,
+        is_anonymous: false,
       });
       setSubmitted(true);
       setTimeout(() => {
         setSubmitted(false);
-        setDiagnosisId(""); setCategory(""); setRating(0); setMessage("");
+        setCaseId(""); setCategory(""); setRating(0); setMessage("");
         setSection("history");
       }, 2000);
     } catch (err) {
@@ -149,8 +150,8 @@ export default function FeedbackPage() {
                   <div>
                     <label className="block text-xs text-gray-500 font-semibold uppercase tracking-widest mb-2">Analysis / Diagnosis (Required)</label>
                     <select
-                      value={diagnosisId}
-                      onChange={(e) => setDiagnosisId(e.target.value)}
+                      value={caseId}
+                      onChange={(e) => setCaseId(e.target.value)}
                       className="w-full px-3 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f2744]/20 focus:border-[#0f2744]/30 transition-all"
                     >
                       <option value="">Select an analysis...</option>
@@ -273,11 +274,11 @@ export default function FeedbackPage() {
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <span className="text-xs font-bold text-[#0f2744]">{fb.id}</span>
                         <span className="text-gray-300">·</span>
-                          <span className="text-xs text-gray-400">{fb.diagnosis_id}</span>
+                          <span className="text-xs text-gray-400">{fb.case_id ?? "No case linked"}</span>
                         <span className="text-gray-300">·</span>
-                          <span className="text-xs text-gray-400">{new Date(fb.date).toLocaleDateString()}</span>
+                          <span className="text-xs text-gray-400">{new Date(fb.created_at).toLocaleDateString()}</span>
                       </div>
-                        <p className="text-sm text-gray-600 leading-relaxed">{fb.comments}</p>
+                        <p className="text-sm text-gray-600 leading-relaxed">[{fb.category}] {fb.message}</p>
                         <div className="mt-2 flex items-center gap-1">
                           {Array.from({ length: 5 }).map((_, i) => (
                             <span key={i} className={`text-sm ${i < fb.rating ? "text-yellow-400" : "text-gray-300"}`}>★</span>
@@ -285,7 +286,7 @@ export default function FeedbackPage() {
                         </div>
                     </div>
                       <span className="shrink-0 px-3 py-1 rounded-full text-[10px] font-bold tracking-widest bg-teal-100 text-teal-700">
-                        SUBMITTED
+                        {fb.status?.toUpperCase() ?? "SUBMITTED"}
                     </span>
                   </div>
                   </div>

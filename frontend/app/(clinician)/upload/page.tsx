@@ -17,7 +17,8 @@ import {
   FileText,
   Eye,
 } from "lucide-react";
-import { submitAnalysis, type AnalysisResult } from "@/lib/api/analyses";
+import { predictImage, type InferenceResult } from "@/lib/api/ai";
+import type { AnalysisResult } from "@/lib/api/analyses";
 
 const QUALITY_REQS = [
   "Optimal focus on the lesion",
@@ -68,11 +69,22 @@ export default function UploadPage() {
     setSuccessMessage(null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
+      const inference: InferenceResult = await predictImage(file);
 
-      const analysis = await submitAnalysis(formData);
-      setResult(analysis);
+      const mapped: AnalysisResult = {
+        id: String(Date.now()),
+        condition: inference.predicted_condition ?? inference.predictions?.[0]?.class_name ?? "Unknown",
+        confidence: Math.round((inference.confidence_score ?? inference.predictions?.[0]?.confidence ?? 0) * 100),
+        risk: (inference.risk_level as AnalysisResult["risk"]) ?? "low",
+        date: new Date().toISOString(),
+        status: "completed",
+        clinician_id: "",
+        clinic_id: undefined,
+        iqa_score: inference.iqa_score ?? null,
+        iqa_passed: inference.iqa_passed ?? null,
+      };
+
+      setResult(mapped);
       setSuccessMessage("Analysis submitted successfully.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to process analysis");
