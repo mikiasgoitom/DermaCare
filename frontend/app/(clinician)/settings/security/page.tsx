@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { setupMFA, verifyMFA, getMe } from "@/lib/api/auth";
+import { setupMFA, verifyMFA, getMe, changePassword } from "@/lib/api/auth";
 
 function Toggle({ value, onChange }: { value: boolean; onChange: () => void }) {
   return (
@@ -18,6 +18,8 @@ export default function SecurityPage() {
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [me, setMe] = useState<any>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const handleSetup = async () => {
     try {
@@ -32,9 +34,8 @@ export default function SecurityPage() {
   };
 
   const handleVerify = async () => {
-    if (!me) return;
     try {
-      await verifyMFA({ token: me.user_id, code: mfaCode });
+      await verifyMFA({ code: mfaCode });
       setTwoFA(true);
       setQrUrl(null);
       setMfaCode("");
@@ -89,15 +90,18 @@ export default function SecurityPage() {
               <div>
                 <button onClick={handleSetup} className="bg-blue-900 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-lg">
                   Setup MFA
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-4">
-              <img src={qrUrl} alt="MFA QR" className="w-36 h-36 bg-white p-2 rounded" />
-              <div className="flex-1">
+                <div>
+                  <label className="block text-xs text-gray-500 font-medium mb-1">Current Password</label>
+                  <input value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} type="password" placeholder="••••••••"
+                    className="w-full max-w-sm px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f2744]/20 transition-all" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 font-medium mb-1">New Password</label>
+                  <input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="••••••••"
+                    className="w-full max-w-sm px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f2744]/20 transition-all" />
+                </div>
                 <p className="text-sm font-medium">Scan the QR with your authenticator app, then enter the 6-digit code below.</p>
-                <div className="mt-3 flex items-center gap-2">
+                  <button onClick={async () => { await changePassword({ current_password: currentPassword, new_password: newPassword }); setCurrentPassword(""); setNewPassword(""); }} className="bg-blue-900 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2 rounded-lg transition-all active:scale-95">
                   <input value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} placeholder="123456" className="px-3 py-2 border rounded w-36" />
                   <button onClick={handleVerify} className="bg-teal-500 hover:bg-teal-600 text-white px-3 py-2 rounded">Verify & Enable</button>
                   <button onClick={() => setQrUrl(null)} className="text-sm text-gray-500 underline">Cancel</button>
