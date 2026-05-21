@@ -8,7 +8,27 @@ from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
 from typing import Optional
 
-router = APIRouter(prefix="/super-admin/admins", tags=["super-admin-admins"])
+ADMINS_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": [
+        {
+            "id": "2d27d1f6-8bf4-4b3f-a0e6-9c9b2a2f1f2c",
+            "email": "superadmin@dermadx.com",
+            "full_name": "Super Admin",
+            "phone": "+251900000000",
+            "status": "active",
+        }
+    ],
+    "meta": {"page": 1, "limit": 20, "total": 1},
+}
+
+router = APIRouter(
+    prefix="/super-admin/admins",
+    tags=["super-admin-admins"],
+    responses={
+        200: {"content": {"application/json": {"example": ADMINS_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 class AdminCreateBody(BaseModel):
@@ -16,10 +36,24 @@ class AdminCreateBody(BaseModel):
     full_name: str
     phone: Optional[str] = None
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "email": "newadmin@hospital.et",
+                "full_name": "New Admin",
+                "phone": "+251900000000",
+            }
+        }
+    }
+
 
 class AdminUpdateBody(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
+
+    model_config = {
+        "json_schema_extra": {"example": {"phone": "+251911111111"}}
+    }
 
 
 @router.get("")

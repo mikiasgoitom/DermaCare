@@ -3,7 +3,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from shared.db import get_db
 
-router = APIRouter(prefix="/api/v1/inference", tags=["inference"])
+INFERENCE_RESPONSE_EXAMPLE = {
+    "iqa_passed": True,
+    "iqa_score": 98.2,
+    "iqa_rejection_reason": None,
+    "predicted_condition": "eczema",
+    "confidence_score": 0.93,
+    "risk_level": "low",
+    "predictions": [
+        {
+            "rank": 1,
+            "class_id": 3,
+            "class_name": "eczema",
+            "confidence": 0.93,
+            "bounding_box": [12, 24, 120, 160],
+        }
+    ],
+}
+
+router = APIRouter(
+    prefix="/api/v1/inference",
+    tags=["inference"],
+    responses={
+        200: {
+            "content": {"application/json": {"example": INFERENCE_RESPONSE_EXAMPLE}}
+        }
+    },
+)
 
 
 @router.post("/predict")

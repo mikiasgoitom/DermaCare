@@ -8,7 +8,28 @@ from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
 from typing import Optional
 
-router = APIRouter(prefix="/super-admin/clinics", tags=["super-admin-clinics"])
+CLINICS_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": [
+        {
+            "id": "7e3a35b9-3b28-4d8b-89a8-73d7f836af5f",
+            "clinic_name": "DermaCare Clinic",
+            "display_name": "DermaCare",
+            "status": "active",
+            "region": "Addis Ababa",
+            "city": "Addis Ababa",
+        }
+    ],
+    "meta": {"page": 1, "limit": 20, "total": 1},
+}
+
+router = APIRouter(
+    prefix="/super-admin/clinics",
+    tags=["super-admin-clinics"],
+    responses={
+        200: {"content": {"application/json": {"example": CLINICS_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 class OnboardBody(BaseModel):
@@ -21,6 +42,21 @@ class OnboardBody(BaseModel):
     admin_email: str
     admin_full_name: str
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "clinic_name": "Demo Clinic",
+                "display_name": "Demo Clinic",
+                "region": "Addis Ababa",
+                "city": "Addis Ababa",
+                "facility_type": "Clinic",
+                "ownership_type": "Private",
+                "admin_email": "admin@hospital.et",
+                "admin_full_name": "Hospital Admin",
+            }
+        }
+    }
+
 
 class ClinicUpdateBody(BaseModel):
     clinic_name: Optional[str] = None
@@ -30,6 +66,10 @@ class ClinicUpdateBody(BaseModel):
     facility_type: Optional[str] = None
     ownership_type: Optional[str] = None
     status: Optional[str] = None
+
+    model_config = {
+        "json_schema_extra": {"example": {"status": "active"}}
+    }
 
 
 @router.get("")

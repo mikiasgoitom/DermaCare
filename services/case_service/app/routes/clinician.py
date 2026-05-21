@@ -18,7 +18,28 @@ from datetime import datetime, timezone
 from pydantic import BaseModel
 from typing import Optional
 
-router = APIRouter(prefix="/clinician", tags=["clinician"])
+CASE_CLINICIAN_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "id": "c3d9b6f2-9c75-4f9d-bdcb-72c3f1c8d4ea",
+        "status": "completed",
+        "predicted_condition": "eczema",
+        "confidence_score": 0.93,
+        "risk_level": "low",
+        "iqa_score": 98.2,
+        "iqa_passed": True,
+    },
+}
+
+router = APIRouter(
+    prefix="/clinician",
+    tags=["clinician"],
+    responses={
+        200: {
+            "content": {"application/json": {"example": CASE_CLINICIAN_RESPONSE_EXAMPLE}}
+        }
+    },
+)
 
 
 # ---------- Request Bodies ----------
@@ -28,6 +49,16 @@ class ReviewBody(BaseModel):
     clinical_notes: Optional[str] = None
     secondary_review_requested: bool = False
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "status": "reviewed",
+                "clinical_notes": "Looks benign",
+                "secondary_review_requested": False,
+            }
+        }
+    }
+
 
 class FeedbackBody(BaseModel):
     category: str
@@ -36,10 +67,28 @@ class FeedbackBody(BaseModel):
     case_id: Optional[str] = None
     is_anonymous: bool = False
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "category": "usability",
+                "rating": 5,
+                "message": "Great tool",
+                "case_id": None,
+                "is_anonymous": False,
+            }
+        }
+    }
+
 
 class ProfileUpdateBody(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {"full_name": "Clinician User", "phone": "+251900000000"}
+        }
+    }
 
 
 class PreferencesUpdateBody(BaseModel):
@@ -49,14 +98,32 @@ class PreferencesUpdateBody(BaseModel):
     language: Optional[str] = None
     timezone: Optional[str] = None
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "model_confidence_threshold": 0.75,
+                "language": "en",
+                "timezone": "Africa/Addis_Ababa",
+            }
+        }
+    }
+
 
 class PasswordChangeBody(BaseModel):
     current_password: str
     new_password: str
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {"current_password": "Admin12345678", "new_password": "ChangeMe123!"}
+        }
+    }
+
 
 class MFAVerifyBody(BaseModel):
     code: str
+
+    model_config = {"json_schema_extra": {"example": {"code": "123456"}}}
 
 
 # ---------- Dashboard ----------

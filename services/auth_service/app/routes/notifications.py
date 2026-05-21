@@ -6,7 +6,31 @@ from shared.auth import get_current_user
 from shared.utils import paginate
 from app.models import Notification
 
-router = APIRouter(tags=["notifications"])
+NOTIFICATIONS_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": [
+        {
+            "id": "f1d4f7c6-0a89-4c64-9e6d-1b3a7b0a24f9",
+            "title": "Access request",
+            "message": "A new access request is pending review.",
+            "type": "access_request",
+            "is_read": False,
+            "entity_type": "access_request",
+            "entity_id": "9fef2e1e-4b89-4a61-b0e5-43700b20b5d5",
+            "created_at": "2026-05-21T08:00:00Z",
+        }
+    ],
+    "meta": {"page": 1, "limit": 20, "total": 1},
+}
+
+router = APIRouter(
+    tags=["notifications"],
+    responses={
+        200: {
+            "content": {"application/json": {"example": NOTIFICATIONS_RESPONSE_EXAMPLE}}
+        }
+    },
+)
 
 
 @router.get("/notifications")

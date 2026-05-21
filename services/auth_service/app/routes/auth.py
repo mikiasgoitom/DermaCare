@@ -16,7 +16,24 @@ import pyotp
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
 
-router = APIRouter(tags=["auth"])
+AUTH_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "refresh_token": "b2d1b3b6-30a5-4fb5-8b02-6e8f8a0e0f7a",
+        "token_type": "bearer",
+        "role": "clinic_admin",
+        "clinic_id": "7e3a35b9-3b28-4d8b-89a8-73d7f836af5f",
+        "onboarding_state": "complete",
+    },
+}
+
+router = APIRouter(
+    tags=["auth"],
+    responses={
+        200: {"content": {"application/json": {"example": AUTH_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 # ---------- Request Bodies ----------
@@ -25,40 +42,84 @@ class LoginBody(BaseModel):
     email: str
     password: str
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {"email": "admin@hospital.et", "password": "Admin12345678"}
+        }
+    }
+
 
 class LogoutBody(BaseModel):
     refresh_token: str
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {"refresh_token": "b2d1b3b6-30a5-4fb5-8b02-6e8f8a0e0f7a"}
+        }
+    }
+
 
 class RefreshBody(BaseModel):
     refresh_token: str
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {"refresh_token": "b2d1b3b6-30a5-4fb5-8b02-6e8f8a0e0f7a"}
+        }
+    }
 
 
 class SetPasswordBody(BaseModel):
     token: str
     password: str
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {"token": "invite-token", "password": "ChangeMe123!"}
+        }
+    }
+
 
 class MFAVerifyBody(BaseModel):
     code: str
 
+    model_config = {"json_schema_extra": {"example": {"code": "123456"}}}
+
 
 class ForgotPasswordBody(BaseModel):
     email: str
+
+    model_config = {
+        "json_schema_extra": {"example": {"email": "admin@hospital.et"}}
+    }
 
 
 class ResetPasswordBody(BaseModel):
     token: str
     new_password: str
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {"token": "reset-token", "new_password": "ChangeMe123!"}
+        }
+    }
+
 
 class InviteAcceptBody(BaseModel):
     token: str
+
+    model_config = {"json_schema_extra": {"example": {"token": "invite-token"}}}
 
 
 class ConfirmRoleBody(BaseModel):
     full_name: str | None = None
     phone: str | None = None
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {"full_name": "Clinician User", "phone": "+251900000000"}
+        }
+    }
 
 
 # ---------- Routes ----------

@@ -15,7 +15,25 @@ from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
 from typing import Optional
 
-router = APIRouter(prefix="/admin/clinic", tags=["clinic-admin"])
+CLINIC_ADMIN_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "id": "7e3a35b9-3b28-4d8b-89a8-73d7f836af5f",
+        "clinic_name": "DermaCare Clinic",
+        "city": "Addis Ababa",
+        "status": "active",
+    },
+}
+
+router = APIRouter(
+    prefix="/admin/clinic",
+    tags=["clinic-admin"],
+    responses={
+        200: {
+            "content": {"application/json": {"example": CLINIC_ADMIN_RESPONSE_EXAMPLE}}
+        }
+    },
+)
 
 
 def _get_clinic_id(current_user: dict) -> str:
@@ -41,6 +59,17 @@ class ClinicProfileUpdate(BaseModel):
     woreda: Optional[str] = None
     kebele: Optional[str] = None
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "clinic_name": "DermaCare Clinic",
+                "city": "Addis Ababa",
+                "region": "Addis Ababa",
+                "facility_type": "Clinic",
+            }
+        }
+    }
+
 
 class MemberCreateBody(BaseModel):
     email: str
@@ -48,15 +77,36 @@ class MemberCreateBody(BaseModel):
     role: str
     department: Optional[str] = None
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "email": "clinician@example.com",
+                "full_name": "Clinician User",
+                "role": "clinician",
+                "department": "Dermatology",
+            }
+        }
+    }
+
 
 class MemberUpdateBody(BaseModel):
     role: Optional[str] = None
     department: Optional[str] = None
     status: Optional[str] = None
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {"role": "clinician", "status": "active"}
+        }
+    }
+
 
 class RejectBody(BaseModel):
     review_note: Optional[str] = None
+
+    model_config = {
+        "json_schema_extra": {"example": {"review_note": "Missing document"}}
+    }
 
 
 class SettingsUpdateBody(BaseModel):
@@ -65,6 +115,16 @@ class SettingsUpdateBody(BaseModel):
     branding: Optional[dict] = None
     language: Optional[str] = None
     timezone: Optional[str] = None
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "model_confidence_threshold": 0.75,
+                "language": "en",
+                "timezone": "Africa/Addis_Ababa",
+            }
+        }
+    }
 
 
 # ---------- Clinic Profile ----------

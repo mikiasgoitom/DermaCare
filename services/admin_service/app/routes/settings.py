@@ -6,7 +6,18 @@ from shared.auth import require_role
 from app.models import SystemSetting
 from datetime import datetime, timezone
 
-router = APIRouter(prefix="/super-admin/settings", tags=["super-admin-settings"])
+SETTINGS_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {"maintenance_mode": False, "mfa_required": True},
+}
+
+router = APIRouter(
+    prefix="/super-admin/settings",
+    tags=["super-admin-settings"],
+    responses={
+        200: {"content": {"application/json": {"example": SETTINGS_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 async def _get_settings(db: AsyncSession, key_prefix: str) -> dict:

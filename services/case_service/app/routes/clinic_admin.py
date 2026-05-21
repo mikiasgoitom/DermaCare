@@ -8,7 +8,30 @@ from app.models import AnalysisCase, CaseStatus
 from app.tasks import export_case_history
 import uuid
 
-router = APIRouter(prefix="/admin", tags=["clinic-admin-cases"])
+CASE_ADMIN_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": [
+        {
+            "id": "c3d9b6f2-9c75-4f9d-bdcb-72c3f1c8d4ea",
+            "clinic_id": "7e3a35b9-3b28-4d8b-89a8-73d7f836af5f",
+            "clinician_id": "a6a1f4d0-4c6d-4a20-8f3a-2c6a2b8f5c2b",
+            "status": "completed",
+            "predicted_condition": "eczema",
+            "confidence_score": 0.93,
+            "risk_level": "low",
+            "created_at": "2026-05-21T08:00:00Z",
+        }
+    ],
+    "meta": {"page": 1, "limit": 20, "total": 1},
+}
+
+router = APIRouter(
+    prefix="/admin",
+    tags=["clinic-admin-cases"],
+    responses={
+        200: {"content": {"application/json": {"example": CASE_ADMIN_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 @router.get("/analyses")

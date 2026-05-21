@@ -4,7 +4,25 @@ from sqlalchemy import text
 from shared.db import get_db
 from shared.auth import require_role
 
-router = APIRouter(prefix="/super-admin", tags=["super-admin-dashboard"])
+DASHBOARD_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "total_clinics": 12,
+        "total_users": 540,
+        "total_analyses": 1280,
+        "active_clinics": 10,
+        "suspended_clinics": 2,
+        "platform_uptime": "99.8%",
+    },
+}
+
+router = APIRouter(
+    prefix="/super-admin",
+    tags=["super-admin-dashboard"],
+    responses={
+        200: {"content": {"application/json": {"example": DASHBOARD_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 @router.get("/dashboard/summary")

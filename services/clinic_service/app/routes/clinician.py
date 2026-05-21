@@ -10,7 +10,25 @@ import os
 from pydantic import BaseModel
 from typing import Optional
 
-router = APIRouter(prefix="/clinician", tags=["clinician"])
+CLINICIAN_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "id": "9fef2e1e-4b89-4a61-b0e5-43700b20b5d5",
+        "clinic_id": "7e3a35b9-3b28-4d8b-89a8-73d7f836af5f",
+        "status": "pending",
+        "message": "Access request submitted",
+    },
+}
+
+router = APIRouter(
+    prefix="/clinician",
+    tags=["clinician"],
+    responses={
+        200: {
+            "content": {"application/json": {"example": CLINICIAN_RESPONSE_EXAMPLE}}
+        }
+    },
+)
 
 
 class AccessRequestBody(BaseModel):
@@ -19,6 +37,18 @@ class AccessRequestBody(BaseModel):
     institution: Optional[str] = None
     role_requested: str
     department: Optional[str] = None
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "clinic_id": "7e3a35b9-3b28-4d8b-89a8-73d7f836af5f",
+                "license_number": "LIC-123",
+                "institution": "Derma Institute",
+                "role_requested": "clinician",
+                "department": "Dermatology",
+            }
+        }
+    }
 
 
 @router.post("/access-request")

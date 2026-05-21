@@ -1,7 +1,24 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Form
 from typing import Optional
 
-router = APIRouter(prefix="/api/v1/gradcam", tags=["gradcam"])
+GRADCAM_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "case_id": "c3d9b6f2-9c75-4f9d-bdcb-72c3f1c8d4ea",
+        "heatmap_base64": "iVBORw0KGgoAAAANSUhEUgAA...",
+        "overlay_base64": "iVBORw0KGgoAAAANSUhEUgAA...",
+        "target_class": "inflammatory",
+        "generated_at": "2026-05-21T08:00:00Z",
+    },
+}
+
+router = APIRouter(
+    prefix="/api/v1/gradcam",
+    tags=["gradcam"],
+    responses={
+        200: {"content": {"application/json": {"example": GRADCAM_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 @router.post("/{case_id}")

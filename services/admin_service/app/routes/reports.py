@@ -6,7 +6,24 @@ from shared.auth import require_role
 from shared.utils import paginate
 from app.models import AuditLog
 
-router = APIRouter(prefix="/super-admin", tags=["super-admin-reports"])
+REPORTS_RESPONSE_EXAMPLE = {
+    "success": True,
+    "data": {
+        "total_cases": 1280,
+        "avg_confidence": 0.91,
+        "top_conditions": [{"condition": "eczema", "count": 340}],
+        "total_clinics": 12,
+        "total_users": 540,
+    },
+}
+
+router = APIRouter(
+    prefix="/super-admin",
+    tags=["super-admin-reports"],
+    responses={
+        200: {"content": {"application/json": {"example": REPORTS_RESPONSE_EXAMPLE}}}
+    },
+)
 
 
 @router.get("/reports/system")
