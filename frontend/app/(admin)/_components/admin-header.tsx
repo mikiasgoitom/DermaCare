@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { Bell, HelpCircle } from "lucide-react";
+import { useAuthContext } from "@/hooks";
 
 const ROUTE_TITLES: Record<string, string[]> = {
   "/admin-dashboard": ["Admin", "System Overview"],
@@ -42,6 +43,9 @@ function getCrumbs(pathname: string) {
 export function AdminHeader() {
   const pathname = usePathname();
   const crumbs = getCrumbs(pathname);
+  const { user } = useAuthContext();
+  const displayName = user?.full_name ?? user?.email ?? "";
+  const roleLabel = user?.role === "super_admin" ? "Super Admin" : user?.role === "administrator" ? "System Admin" : user?.role === "clinician" ? "Clinician" : "";
 
   return (
     <header className="bg-white border-b border-slate-100 px-8 py-3.5 flex items-center justify-between shrink-0">
