@@ -10,5 +10,6 @@ celery
 redis
 bcrypt
 pyotp
+PyJWT
 reportlab
 psycopg2-binary

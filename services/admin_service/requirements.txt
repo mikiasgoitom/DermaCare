@@ -8,4 +8,5 @@ httpx
 python-multipart
 celery
 redis
+PyJWT
 psycopg2-binary
