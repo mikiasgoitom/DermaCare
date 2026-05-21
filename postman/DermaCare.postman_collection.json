@@ -1,0 +1,282 @@
+{
+  "info": {
+    "name": "DermaCare API",
+    "_postman_id": "f2c57d7e-9d5b-4d51-8b6b-5a6b3b0adf01",
+    "description": "Backend API smoke tests for DermaCare.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "access_token", "value": "" },
+    { "key": "refresh_token", "value": "" },
+    { "key": "clinic_id", "value": "" },
+    { "key": "member_id", "value": "" },
+    { "key": "request_id", "value": "" },
+    { "key": "case_id", "value": "" },
+    { "key": "image_file", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"password\"\n}"
+            },
+            "url": "{{base_url}}/auth/login"
+          }
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/refresh"
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clinic Admin",
+      "item": [
+        {
+          "name": "Get Clinic Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/admin/clinic/profile"
+          }
+        },
+        {
+          "name": "Update Clinic Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clinic_name\": \"DermaCare Clinic\",\n  \"city\": \"Addis Ababa\"\n}"
+            },
+            "url": "{{base_url}}/admin/clinic/profile"
+          }
+        },
+        {
+          "name": "List Members",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/admin/clinic/members"
+          }
+        },
+        {
+          "name": "Create Member",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"clinician@example.com\",\n  \"full_name\": \"Clinician User\",\n  \"role\": \"clinician\",\n  \"department\": \"Dermatology\"\n}"
+            },
+            "url": "{{base_url}}/admin/clinic/members"
+          }
+        },
+        {
+          "name": "Get Member",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/admin/clinic/members/{{member_id}}"
+          }
+        },
+        {
+          "name": "Update Member",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"clinician\",\n  \"status\": \"active\"\n}"
+            },
+            "url": "{{base_url}}/admin/clinic/members/{{member_id}}"
+          }
+        },
+        {
+          "name": "List Access Requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/admin/clinic/access-requests"
+          }
+        },
+        {
+          "name": "Approve Access Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/admin/clinic/access-requests/{{request_id}}/approve"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clinician",
+      "item": [
+        {
+          "name": "Submit Access Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "clinic_id",
+                  "value": "{{clinic_id}}",
+                  "type": "text"
+                },
+                { "key": "license_number", "value": "LIC-123", "type": "text" },
+                {
+                  "key": "institution",
+                  "value": "Derma Institute",
+                  "type": "text"
+                },
+                {
+                  "key": "role_requested",
+                  "value": "clinician",
+                  "type": "text"
+                },
+                { "key": "department", "value": "Dermatology", "type": "text" }
+              ]
+            },
+            "url": "{{base_url}}/clinician/access-request"
+          }
+        },
+        {
+          "name": "List Analyses",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/clinician/analyses"
+          }
+        },
+        {
+          "name": "Create Analysis",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "image", "value": "{{image_file}}", "type": "file" }
+              ]
+            },
+            "url": "{{base_url}}/clinician/analyses"
+          }
+        },
+        {
+          "name": "Get Analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/clinician/analyses/{{case_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI Service",
+      "item": [
+        {
+          "name": "AI Health",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/inference/health"
+          }
+        },
+        {
+          "name": "AI Predict",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "image", "value": "{{image_file}}", "type": "file" }
+              ]
+            },
+            "url": "{{base_url}}/api/v1/inference/predict"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Super Admin Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/super-admin/dashboard/summary"
+          }
+        }
+      ]
+    }
+  ]
+}

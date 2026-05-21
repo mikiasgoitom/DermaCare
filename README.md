@@ -32,15 +32,15 @@ A microservice-based backend for AI-powered dermatological analysis and clinical
 
 ## Services
 
-| Service | Port | Description |
-|---------|------|-------------|
-| **Auth Service** | 8001 | Authentication, JWT, MFA, invitations, onboarding |
-| **Clinic Service** | 8002 | Clinic profiles, member management, access requests |
-| **Case Service** | 8003 | Analysis cases, AI inference integration, reviews, feedback |
-| **AI Service** | 8004 | YOLO model inference, IQA, Grad-CAM visualization |
-| **Admin Service** | 8005 | Super admin dashboard, clinic management, audit logs |
-| **Gateway** | 80 | Nginx reverse proxy routing |
-| **Flower** | 5555 | Celery task monitoring UI |
+| Service            | Port | Description                                                 |
+| ------------------ | ---- | ----------------------------------------------------------- |
+| **Auth Service**   | 8001 | Authentication, JWT, MFA, invitations, onboarding           |
+| **Clinic Service** | 8002 | Clinic profiles, member management, access requests         |
+| **Case Service**   | 8003 | Analysis cases, AI inference integration, reviews, feedback |
+| **AI Service**     | 8004 | YOLO model inference, IQA, Grad-CAM visualization           |
+| **Admin Service**  | 8005 | Super admin dashboard, clinic management, audit logs        |
+| **Gateway**        | 80   | Nginx reverse proxy routing                                 |
+| **Flower**         | 5555 | Celery task monitoring UI                                   |
 
 ## Quick Start
 
@@ -90,43 +90,45 @@ docker compose exec auth-service alembic -c /app/../../shared/migrations/../alem
 
 ## API Gateway Routing
 
-| Path Pattern | Upstream Service |
-|---|---|
-| `/auth/*` | Auth Service (8001) |
-| `/notifications*` | Auth Service (8001) |
-| `/admin/clinic/*` | Clinic Service (8002) |
+| Path Pattern                | Upstream Service      |
+| --------------------------- | --------------------- |
+| `/auth/*`                   | Auth Service (8001)   |
+| `/notifications*`           | Auth Service (8001)   |
+| `/admin/clinic/*`           | Clinic Service (8002) |
 | `/clinician/access-request` | Clinic Service (8002) |
-| `/clinician/*` | Case Service (8003) |
-| `/admin/analyses` | Case Service (8003) |
-| `/admin/dashboard` | Case Service (8003) |
-| `/admin/reports` | Case Service (8003) |
-| `/api/v1/*` | AI Service (8004) |
-| `/super-admin/*` | Admin Service (8005) |
+| `/clinician/*`              | Case Service (8003)   |
+| `/admin/analyses`           | Case Service (8003)   |
+| `/admin/dashboard`          | Case Service (8003)   |
+| `/admin/reports`            | Case Service (8003)   |
+| `/api/v1/*`                 | AI Service (8004)     |
+| `/super-admin/*`            | Admin Service (8005)  |
 
 ## Environment Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | `postgresql+asyncpg://dermdx:dermdx@db:5432/dermdx` | PostgreSQL connection string |
-| `REDIS_URL` | `redis://redis:6379/0` | Redis broker URL |
-| `JWT_SECRET` | `change-this-to-a-secure-random-secret` | JWT signing secret |
-| `JWT_ALGORITHM` | `HS256` | JWT algorithm |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Access token TTL |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Refresh token TTL |
-| `YOLO_WEIGHTS_PATH` | `/app/app/ml/weights/yolo26m.pt` | Path to YOLO model weights |
-| `IQA_BLUR_THRESHOLD` | `100.0` | Image quality blur threshold |
-| `IQA_MIN_BRIGHTNESS` | `30` | Minimum brightness for IQA |
-| `IQA_MAX_BRIGHTNESS` | `220` | Maximum brightness for IQA |
-| `IQA_MIN_DIMENSION` | `224` | Minimum image dimension in pixels |
+| Variable                      | Default                                                      | Description                       |
+| ----------------------------- | ------------------------------------------------------------ | --------------------------------- |
+| `DATABASE_URL`                | `postgresql+asyncpg://dermacare:dermacare@db:5432/dermacare` | PostgreSQL connection string      |
+| `REDIS_URL`                   | `redis://redis:6379/0`                                       | Redis broker URL                  |
+| `JWT_SECRET`                  | `change-this-to-a-secure-random-secret`                      | JWT signing secret                |
+| `JWT_ALGORITHM`               | `HS256`                                                      | JWT algorithm                     |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `15`                                                         | Access token TTL                  |
+| `REFRESH_TOKEN_EXPIRE_DAYS`   | `7`                                                          | Refresh token TTL                 |
+| `YOLO_WEIGHTS_PATH`           | `/app/app/ml/weights/yolo26m.pt`                             | Path to YOLO model weights        |
+| `IQA_BLUR_THRESHOLD`          | `100.0`                                                      | Image quality blur threshold      |
+| `IQA_MIN_BRIGHTNESS`          | `30`                                                         | Minimum brightness for IQA        |
+| `IQA_MAX_BRIGHTNESS`          | `220`                                                        | Maximum brightness for IQA        |
+| `IQA_MIN_DIMENSION`           | `224`                                                        | Minimum image dimension in pixels |
 
 ## API Response Format
 
 ### Success
+
 ```json
 { "success": true, "data": { ... } }
 ```
 
 ### Paginated Lists
+
 ```json
 {
   "success": true,
@@ -136,8 +138,12 @@ docker compose exec auth-service alembic -c /app/../../shared/migrations/../alem
 ```
 
 ### Errors
+
 ```json
-{ "success": false, "error": { "code": "NOT_FOUND", "message": "Case not found" } }
+{
+  "success": false,
+  "error": { "code": "NOT_FOUND", "message": "Case not found" }
+}
 ```
 
 ## Adding a New Service
@@ -153,6 +159,7 @@ docker compose exec auth-service alembic -c /app/../../shared/migrations/../alem
    - `alembic.ini`
 
 2. Import models in `shared/migrations/env.py`:
+
    ```python
    from services.new_service.app.models import *  # noqa
    ```

@@ -48,6 +48,8 @@ services:
       # Development mounts; remove in production
       - ./shared:/app/shared
       - ./services/auth_service/app:/app/app
+      - ./services/auth_service:/app/services/auth_service
+      - ./services:/app/services
     networks:
       - dermacare_net
     depends_on:
