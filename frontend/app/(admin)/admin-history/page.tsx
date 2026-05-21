@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Case } from "@/types";
 import {
   Calendar as CalIcon,
@@ -11,16 +11,14 @@ import CaseDetailPanel from "../_components/casedetail";
 import ConfBar from "../_components/confbar";
 import IQABadge from "../_components/iqapage";
 
-
-import { getAnalyses, type AnalysisResult } from "@/lib/api/analyses";
-import { getClinicians } from "@/lib/api/clinicians";
+import { listClinicAnalyses, listClinicMembers, type ClinicAnalysis, type ClinicMember } from "@/lib/api/admin";
 
 const CONDITION_COLORS: Record<string, string> = {
-  Melanoma: "bg-rose-100 text-rose-700",
-  Nevus: "bg-teal-100 text-teal-700",
-  BCC: "bg-slate-100 text-slate-600",
-  "Seborrheic K.": "bg-amber-100 text-amber-700",
-  "Actinic K.": "bg-orange-100 text-orange-700",
+  melanoma: "bg-rose-100 text-rose-700",
+  nevus: "bg-teal-100 text-teal-700",
+  bcc: "bg-slate-100 text-slate-600",
+  "seborrheic k.": "bg-amber-100 text-amber-700",
+  "actinic k.": "bg-orange-100 text-orange-700",
 };
 
 function mapConfidenceColor(v: number) {
@@ -30,8 +28,31 @@ function mapConfidenceColor(v: number) {
   return "#ef4444";
 }
 
-const CONDITIONS = ["All Conditions", "Melanoma", "Nevus", "BCC", "Seborrheic K.", "Actinic K."];
-const CLINICIANS  = ["All Staff", "Dr. Aris Thorne", "Dr. Sarah Vance", "Dr. Marcus Sterling", "Dr. Priya Anand"];
+function titleCase(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function normalizeCondition(condition?: string | null) {
+  return (condition ?? "Unknown").trim();
+}
+
+function getConditionColor(condition: string) {
+  return CONDITION_COLORS[condition.toLowerCase()] || "bg-slate-100 text-slate-600";
+}
+
+function formatDate(value?: string) {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+}
+
+function getMemberLabel(member?: ClinicMember) {
+  return member?.full_name || member?.email || member?.user_id || "Unknown";
+}
 
 export default function AdminHistoryPage() {
   const [selectedCase, setSelectedCase] = useState<Case | null>(null);
@@ -49,29 +70,37 @@ export default function AdminHistoryPage() {
       setLoading(true);
       setError(null);
       try {
-        const analyses = await getAnalyses({ limit: 100 });
-        const clinicians = await getClinicians();
-        const cliniciansMap = new Map<string, { full_name?: string; role?: string }>();
-        clinicians.forEach((cl: any) => cliniciansMap.set(cl.id || cl._id || String(cl.user_id || ""), { full_name: cl.full_name || cl.name || "Unknown", role: cl.role || "" }));
+        const [analyses, members] = await Promise.all([
+          listClinicAnalyses({ limit: 100 }),
+          listClinicMembers({ limit: 100 }),
+        ]);
 
-        const mapped = (analyses as AnalysisResult[]).map((a) => {
-          const clin = cliniciansMap.get(a.clinician_id) || { full_name: "Unknown", role: "" };
-          const conf = Math.round((a.confidence ?? 0) * 100) / 100;
-          const iqa = conf >= 75 ? "Pass" : conf >= 50 ? "Marginal" : "Fail";
+        const clinicianMap = new Map<string, ClinicMember>();
+        members.forEach((member) => {
+          clinicianMap.set(member.user_id, member);
+          clinicianMap.set(member.id, member);
+        });
+
+        const mapped = (analyses as ClinicAnalysis[]).map((analysis) => {
+          const clinician = clinicianMap.get(analysis.clinician_id || "");
+          const confidence = Math.round((analysis.confidence_score ?? 0) * 100);
+          const condition = titleCase(normalizeCondition(analysis.predicted_condition));
+          const risk = (analysis.risk_level as Case["risk"]) || "low";
+          const iqa = analysis.iqa_passed === true ? "Pass" : analysis.iqa_passed === false ? "Fail" : confidence >= 75 ? "Pass" : confidence >= 50 ? "Marginal" : "Fail";
           return {
-            id: a.id,
-            clinician: clin.full_name || "Unknown",
-            clinicianRole: clin.role || "",
-            condition: a.condition,
-            conditionColor: CONDITION_COLORS[a.condition] || "bg-slate-100 text-slate-600",
-            confidence: conf,
-            confidenceColor: mapConfidenceColor(conf),
+            id: analysis.id,
+            clinician: getMemberLabel(clinician),
+            clinicianRole: clinician?.role || "",
+            condition,
+            conditionColor: getConditionColor(condition),
+            confidence,
+            confidenceColor: mapConfidenceColor(confidence),
             iqa: iqa as Case["iqa"],
-            date: a.date,
+            date: formatDate(analysis.created_at),
             skinType: "-",
-            imageQuality: Math.min(100, Math.round(conf)),
-            finding: a.status ? `${a.status} • Confidence ${conf}%` : `Confidence ${conf}%`,
-            risk: a.risk as Case["risk"],
+            imageQuality: Math.min(100, confidence),
+            finding: analysis.status ? `${titleCase(analysis.status)} • Confidence ${confidence}%` : `Confidence ${confidence}%`,
+            risk,
           } as Case;
         });
 
@@ -85,6 +114,16 @@ export default function AdminHistoryPage() {
     load();
     return () => { mounted = false; };
   }, []);
+
+  const conditionOptions = useMemo(() => {
+    const values = Array.from(new Set(cases.map((item) => item.condition).filter(Boolean))).sort((left, right) => left.localeCompare(right));
+    return ["All Conditions", ...values];
+  }, [cases]);
+
+  const clinicianOptions = useMemo(() => {
+    const values = Array.from(new Set(cases.map((item) => item.clinician).filter(Boolean))).sort((left, right) => left.localeCompare(right));
+    return ["All Staff", ...values];
+  }, [cases]);
 
   const filtered = cases.filter(c => {
     const matchCond = condFilter === "All Conditions" || c.condition === condFilter;
@@ -121,7 +160,7 @@ export default function AdminHistoryPage() {
               <div className="relative">
                 <select value={condFilter} onChange={e => setCondFilter(e.target.value)}
                   className="appearance-none pl-3 pr-8 py-2.5 text-sm border border-slate-200 rounded-lg bg-slate-50 text-slate-600 focus:outline-none cursor-pointer">
-                  {CONDITIONS.map(c => <option key={c}>{c}</option>)}
+                  {conditionOptions.map(c => <option key={c}>{c}</option>)}
                 </select>
                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"><ChevronIcon className="w-3.5 h-3.5 text-slate-400" /></span>
               </div>
@@ -133,7 +172,7 @@ export default function AdminHistoryPage() {
               <div className="relative">
                 <select value={clinFilter} onChange={e => setClinFilter(e.target.value)}
                   className="appearance-none pl-3 pr-8 py-2.5 text-sm border border-slate-200 rounded-lg bg-slate-50 text-slate-600 focus:outline-none cursor-pointer">
-                  {CLINICIANS.map(c => <option key={c}>{c}</option>)}
+                  {clinicianOptions.map(c => <option key={c}>{c}</option>)}
                 </select>
                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"><ChevronIcon className="w-3.5 h-3.5 text-slate-400" /></span>
               </div>
