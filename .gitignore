@@ -146,9 +146,9 @@ services/**/app/storage/
 services/**/app/storage/*
 
 # Ignore ML weights (large binaries) — keep .gitkeep if present
-services/ai_service/app/ml/weights/
-services/ai_service/app/ml/weights/*
-!services/ai_service/app/ml/weights/.gitkeep
+# services/ai_service/app/ml/weights/
+# services/ai_service/app/ml/weights/*
+# !services/ai_service/app/ml/weights/.gitkeep
 
 # Ignore local media/cache used by tests or runtime
 tmp/
