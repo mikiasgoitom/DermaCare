@@ -185,6 +185,7 @@ class UserRole(Base):
     )
     clinic_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
     )

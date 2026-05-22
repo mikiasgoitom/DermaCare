@@ -16,6 +16,8 @@ import pyotp
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
 
+from shared.role_constants import CLINIC_SCOPED_ROLES, ROLE_SUPER_ADMIN
+
 AUTH_RESPONSE_EXAMPLE = {
     "success": True,
     "data": {
@@ -120,6 +122,130 @@ class ConfirmRoleBody(BaseModel):
             "example": {"full_name": "Clinician User", "phone": "+251900000000"}
         }
     }
+async def _ensure_role_and_user_role(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    clinic_id: str | None,
+    role_name: str,
+    now: datetime,
+) -> None:
+    if role_name in CLINIC_SCOPED_ROLES and not clinic_id:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Role '{role_name}' requires a clinic_id",
+        )
+    if role_name == ROLE_SUPER_ADMIN and clinic_id:
+        clinic_id = None
+
+    role_row = await db.execute(
+        text("SELECT id FROM roles WHERE name = :name"), {"name": role_name}
+    )
+    role_obj = role_row.mappings().first()
+    if role_obj:
+        role_id = str(role_obj["id"])
+    else:
+        role_id = str(uuid.uuid4())
+        await db.execute(
+            text(
+                "INSERT INTO roles (id, name, description, created_at) "
+                "VALUES (:id, :name, :description, :now)"
+            ),
+            {
+                "id": role_id,
+                "name": role_name,
+                "description": f"{role_name} role",
+                "now": now,
+            },
+        )
+
+    if clinic_id is None:
+        await db.execute(
+            text("DELETE FROM user_roles WHERE user_id = :uid AND clinic_id IS NULL"),
+            {"uid": user_id},
+        )
+    else:
+        await db.execute(
+            text("DELETE FROM user_roles WHERE user_id = :uid AND clinic_id = :cid"),
+            {"uid": user_id, "cid": clinic_id},
+        )
+
+    await db.execute(
+        text(
+            "INSERT INTO user_roles (id, user_id, role_id, clinic_id) "
+            "VALUES (:id, :uid, :rid, :cid)"
+        ),
+        {
+            "id": str(uuid.uuid4()),
+            "uid": user_id,
+            "rid": role_id,
+            "cid": clinic_id,
+        },
+    )
+
+
+async def _upsert_clinic_member(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    clinic_id: str,
+    role_name: str,
+    now: datetime,
+) -> None:
+    if role_name in CLINIC_SCOPED_ROLES and not clinic_id:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Role '{role_name}' requires a clinic_id",
+        )
+
+    role_row = await db.execute(
+        text("SELECT id FROM roles WHERE name = :name"), {"name": role_name}
+    )
+    role_obj = role_row.mappings().first()
+    if role_obj:
+        role_id = str(role_obj["id"])
+    else:
+        role_id = str(uuid.uuid4())
+        await db.execute(
+            text(
+                "INSERT INTO roles (id, name, description, created_at) "
+                "VALUES (:id, :name, :description, :now)"
+            ),
+            {
+                "id": role_id,
+                "name": role_name,
+                "description": f"{role_name} role",
+                "now": now,
+            },
+        )
+
+    member_row = await db.execute(
+        text("SELECT id FROM clinic_members WHERE user_id = :uid AND clinic_id = :cid"),
+        {"uid": user_id, "cid": clinic_id},
+    )
+    existing_member = member_row.mappings().first()
+    if existing_member:
+        await db.execute(
+            text(
+                "UPDATE clinic_members SET role_id = :role_id, status = 'active', invite_state = 'accepted', "
+                "joined_at = COALESCE(joined_at, :now), updated_at = :now WHERE id = :id"
+            ),
+            {"id": str(existing_member["id"]), "role_id": role_id, "now": now},
+        )
+    else:
+        await db.execute(
+            text(
+                "INSERT INTO clinic_members (id, clinic_id, user_id, role_id, status, invite_state, joined_at, created_at, updated_at) "
+                "VALUES (:id, :clinic_id, :user_id, :role_id, 'active', 'accepted', :now, :now, :now)"
+            ),
+            {
+                "id": str(uuid.uuid4()),
+                "clinic_id": clinic_id,
+                "user_id": user_id,
+                "role_id": role_id,
+                "now": now,
+            },
+        )
 
 
 # ---------- Routes ----------
@@ -142,11 +268,14 @@ async def login(body: LoginBody, request: Request, db: AsyncSession = Depends(ge
     if user.status != UserStatus.active:
         raise HTTPException(status_code=403, detail=f"Account is {user.status.value}")
 
-    # Get user role and clinic_id
+    # Prefer a clinic-scoped role when the user belongs to a clinic.
     role_result = await db.execute(
-        select(UserRole).where(UserRole.user_id == user.id)
+        select(UserRole)
+        .where(UserRole.user_id == user.id)
+        .order_by(UserRole.clinic_id.is_(None))
     )
-    user_role = role_result.scalar_one_or_none()
+    user_roles = role_result.scalars().all()
+    user_role = user_roles[0] if user_roles else None
     role_name = None
     clinic_id = None
     if user_role:
@@ -244,11 +373,14 @@ async def refresh(body: RefreshBody, db: AsyncSession = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
 
-    # Get role
+    # Get role (prefer clinic-scoped assignment)
     role_result = await db.execute(
-        select(UserRole).where(UserRole.user_id == user.id)
+        select(UserRole)
+        .where(UserRole.user_id == user.id)
+        .order_by(UserRole.clinic_id.is_(None))
     )
-    user_role = role_result.scalar_one_or_none()
+    user_roles = role_result.scalars().all()
+    user_role = user_roles[0] if user_roles else None
     role_name = None
     clinic_id = None
     if user_role:
@@ -318,14 +450,19 @@ async def me(
     # Get clinic membership info
     clinic_membership = None
     clinic_member_result = await db.execute(
-        text("SELECT * FROM clinic_members WHERE user_id = :uid LIMIT 1"),
+        text(
+            "SELECT cm.clinic_id, cm.status, cm.department, r.name AS role_name "
+            "FROM clinic_members cm "
+            "LEFT JOIN roles r ON r.id = cm.role_id "
+            "WHERE cm.user_id = :uid LIMIT 1"
+        ),
         {"uid": str(user.id)},
     )
     cm_row = clinic_member_result.mappings().first()
     if cm_row:
         clinic_membership = {
             "clinic_id": str(cm_row["clinic_id"]),
-            "role": cm_row["role"],
+            "role": cm_row["role_name"],
             "status": cm_row["status"],
             "department": cm_row["department"],
         }
@@ -375,8 +512,25 @@ async def set_password(body: SetPasswordBody, db: AsyncSession = Depends(get_db)
     user.password_hash = hashed
     user.status = UserStatus.active
 
+    now = datetime.now(timezone.utc)
+    await _ensure_role_and_user_role(
+        db,
+        user_id=str(user.id),
+        clinic_id=str(invitation.clinic_id) if invitation.clinic_id else None,
+        role_name=invitation.role,
+        now=now,
+    )
+    if invitation.clinic_id:
+        await _upsert_clinic_member(
+            db,
+            user_id=str(user.id),
+            clinic_id=str(invitation.clinic_id),
+            role_name=invitation.role,
+            now=now,
+        )
+
     # Mark invitation accepted
-    invitation.accepted_at = datetime.now(timezone.utc)
+    invitation.accepted_at = now
     await db.commit()
 
     return {"success": True, "data": {"message": "Password set successfully"}}
@@ -518,24 +672,26 @@ async def accept_invite(body: InviteAcceptBody, db: AsyncSession = Depends(get_d
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    now = datetime.now(timezone.utc)
+    await _ensure_role_and_user_role(
+        db,
+        user_id=str(user.id),
+        clinic_id=str(invitation.clinic_id) if invitation.clinic_id else None,
+        role_name=invitation.role,
+        now=now,
+    )
+
     # Insert clinic_members row if clinic_id is present
     if invitation.clinic_id:
-        now = datetime.now(timezone.utc)
-        await db.execute(
-            text(
-                "INSERT INTO clinic_members (id, clinic_id, user_id, role, status, invite_state, joined_at, created_at, updated_at) "
-                "VALUES (:id, :clinic_id, :user_id, :role, 'active', 'accepted', :now, :now, :now)"
-            ),
-            {
-                "id": str(uuid.uuid4()),
-                "clinic_id": str(invitation.clinic_id),
-                "user_id": str(user.id),
-                "role": invitation.role,
-                "now": now,
-            },
+        await _upsert_clinic_member(
+            db,
+            user_id=str(user.id),
+            clinic_id=str(invitation.clinic_id),
+            role_name=invitation.role,
+            now=now,
         )
 
-    invitation.accepted_at = datetime.now(timezone.utc)
+    invitation.accepted_at = now
     await db.commit()
 
     return {"success": True, "data": {"message": "Invitation accepted"}}
