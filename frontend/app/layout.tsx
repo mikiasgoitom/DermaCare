@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import PWAInstall from "@/components/PWAInstall";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import { AuthProvider } from "@/hooks";
+import { Toaster } from "sonner";
 
 // Note: Google Fonts removed due to build environment constraints
 // Uncomment in production: import { Geist } from "next/font/google";
@@ -61,6 +62,7 @@ export default function RootLayout({
           {children}
         </AuthProvider>
         <PWAInstall />
+        <Toaster position="top-right" richColors />
       </body>
     </html>
   );

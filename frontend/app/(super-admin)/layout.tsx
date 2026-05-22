@@ -1,33 +1,69 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import SuperAdminSidebar from "./_components/SuperAdminSidebar";
 import Footer  from "@/components/footer";
 import TopHeader from "../_components/TopHeader";
-// Replace this with your real session helper once lib/auth.ts is filled
-// import { getSession } from "@/lib/auth";
+import { useAuthContext } from "@/hooks";
+import { getAccessToken } from "@/lib/api/client";
 
-async function getSession() {
-  // TODO: replace with real JWT/cookie validation
-  // For now returns mock — swap this out when backend is ready
-  return { role: "super_admin", name: "Platform Admin" };
+function getStoredRole(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem("user");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { role?: string | null };
+    return parsed.role ?? null;
+  } catch {
+    return null;
+  }
 }
 
-export default async function SuperAdminLayout({
+function dashboardByRole(role: string | null | undefined): string {
+  if (role === "super_admin") return "/superadmin-dashboard";
+  if (role === "clinician") return "/dashboard";
+  if (role === "clinical_admin" || role === "administrator") return "/admin-dashboard";
+  return "/auth/login";
+}
+
+export default function SuperAdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSession();
+  const router = useRouter();
+  const { isLoading, isAuthenticated, user } = useAuthContext();
+  const resolvedRole = user?.role ?? getStoredRole();
 
-  // Not logged in → send to login
-  if (!session) {
-    redirect("/auth/login");
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated) {
+      const token = getAccessToken();
+      if (token) {
+        router.replace(dashboardByRole(resolvedRole));
+        return;
+      }
+      router.replace("/auth/login");
+      return;
+    }
+
+    const role = resolvedRole;
+    if (role !== "super_admin") {
+      router.replace(dashboardByRole(role));
+    }
+  }, [isLoading, isAuthenticated, resolvedRole, router]);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--color-surface)]">
+        <p className="text-sm text-slate-500">Loading...</p>
+      </div>
+    );
   }
 
-  // Wrong role → send to their correct dashboard
-  if (session.role !== "super_admin") {
-    if (session.role === "clinic_admin") redirect("/dashboard");
-    if (session.role === "clinician")   redirect("/dashboard");
-    redirect("/auth/login");
+  if (!isAuthenticated || resolvedRole !== "super_admin") {
+    return null;
   }
 
   return (

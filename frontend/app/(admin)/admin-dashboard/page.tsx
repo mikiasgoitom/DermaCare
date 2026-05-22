@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, Plus } from "lucide-react";
 import FairnessChart from "../_components/fairnesschart";
+import {
+  exportClinicReport,
+  getClinicActivityReport,
+  getClinicDashboardSummary,
+  type DashboardSummary,
+} from "@/lib/api/admin";
 
 
 const ACTIVITY = [  { name: "Dr. Julian Vance",    role: "Chief Pathologist",  action: "New Analysis Created", context: "Patient ID: #4492-Au", time: "2 mins ago",  status: "COMPLETED",  statusStyle: "bg-teal-100 text-teal-700",  avatar: "JV", avatarBg: "#0f4c75" },
@@ -18,16 +24,131 @@ const STAT_CARDS = [
   { label: "Avg. Confidence",   value: "94.8%",  delta: "Global model performance", positive: true, icon: "✅", borderColor: "#065f46" },
 ];
 
+type ActivityRow = {
+  name: string;
+  role: string;
+  action: string;
+  context: string;
+  time: string;
+  status: string;
+  statusStyle: string;
+  avatar: string;
+  avatarBg: string;
+};
+
+function formatRelativeTime(value: unknown): string {
+  if (typeof value !== "string" || !value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const diffMs = Date.now() - date.getTime();
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function initials(value: string): string {
+  return value
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "NA";
+}
+
+function mapActivityRow(item: unknown): ActivityRow {
+  const record = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+  const name = String(
+    record.full_name ?? record.user_name ?? record.name ?? record.actor_name ?? record.user ?? "Unknown User"
+  );
+  const role = String(record.role ?? record.actor_role ?? record.user_role ?? "System User");
+  const action = String(record.action ?? record.event ?? record.type ?? record.title ?? "Activity");
+  const context = String(record.context ?? record.details ?? record.message ?? record.description ?? "—");
+  const status = String(record.status ?? "COMPLETED").toUpperCase();
+  const lowerStatus = status.toLowerCase();
+  const statusStyle =
+    lowerStatus.includes("process")
+      ? "bg-blue-100 text-blue-700"
+      : lowerStatus.includes("review")
+        ? "bg-slate-100 text-slate-600"
+        : lowerStatus.includes("fail") || lowerStatus.includes("error")
+          ? "bg-rose-100 text-rose-700"
+          : "bg-teal-100 text-teal-700";
+  const avatarBg = String(record.avatarBg ?? record.avatar_bg ?? "#0f4c75");
+  const avatar = String(record.avatar ?? record.initials ?? initials(name));
+
+  return {
+    name,
+    role,
+    action,
+    context,
+    time: formatRelativeTime(record.created_at ?? record.time ?? record.timestamp),
+    status,
+    statusStyle,
+    avatar,
+    avatarBg,
+  };
+}
+
 
 export default function AdminDashboard() {
   const [chartView, setChartView] = useState<"weekly" | "monthly">("weekly");
   const [activitySearch, setActivitySearch] = useState("");
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [activity, setActivity] = useState<ActivityRow[]>(ACTIVITY as ActivityRow[]);
 
-  const filteredActivity = ACTIVITY.filter((a) =>
+  useEffect(() => {
+    let mounted = true;
+
+    const loadDashboard = async () => {
+      try {
+        const [summaryData, activityData] = await Promise.all([
+          getClinicDashboardSummary(),
+          getClinicActivityReport({ page: 1, limit: 20 }),
+        ]);
+
+        if (!mounted) return;
+
+        setSummary(summaryData);
+        setActivity((activityData || []).map((item) => mapActivityRow(item)));
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    void loadDashboard();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const filteredActivity = activity.filter((a) =>
     activitySearch === "" ||
     a.name.toLowerCase().includes(activitySearch.toLowerCase()) ||
     a.action.toLowerCase().includes(activitySearch.toLowerCase())
   );
+
+  const statsToRender = summary
+    ? [
+        { label: "Total Users", value: summary.total_clinicians.toLocaleString(), delta: "Live data", positive: true, icon: "👤", borderColor: "#0d2444" },
+        { label: "Total Diagnoses", value: summary.total_cases.toLocaleString(), delta: "Live data", positive: true, icon: "🔬", borderColor: "#0d7070" },
+        { label: "IQA Rejection Rate", value: `${summary.iqa_fail_rate}%`, delta: "Live data", positive: true, icon: "📋", borderColor: "#b45309" },
+        { label: "Avg. Confidence", value: `${summary.avg_confidence}%`, delta: "Live data", positive: true, icon: "✅", borderColor: "#065f46" },
+      ]
+    : STAT_CARDS;
+
+  const handleExport = async () => {
+    try {
+      await exportClinicReport();
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -36,7 +157,7 @@ export default function AdminDashboard() {
 
           {/* ── Stat cards ── */}
           <div className="grid grid-cols-4 gap-4 animate-fade-up">
-            {STAT_CARDS.map(({ label, value, delta, positive, icon, borderColor }, i) => (
+            {statsToRender.map(({ label, value, delta, positive, icon, borderColor }, i) => (
               <div
                 key={label}
                 className="card-lift bg-white rounded-xl p-5 border-l-4 shadow-sm"
@@ -52,94 +173,7 @@ export default function AdminDashboard() {
             ))}
           </div>
 
-          {/* ── Charts row ── */}
-          <div className="flex gap-5">
-            {/* Fairness chart */}
-            <div className="flex-1 bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-start justify-between mb-1">
-                <div>
-                  <h2 className="text-base font-bold text-slate-800" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>Skin-tone Fairness Metrics</h2>
-                  <p className="text-xs text-slate-400 mt-0.5">Model confidence comparison across Fitzpatrick scales I–VI</p>
-                </div>
-                <div className="flex items-center gap-1 bg-slate-50 rounded-lg p-1 border border-slate-100">
-                  {(["weekly", "monthly"] as const).map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => setChartView(v)}
-                      className="px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wide transition-all"
-                      style={{
-                        background: chartView === v ? "#2563eb" : "transparent",
-                        color: chartView === v ? "white" : "#94a3b8",
-                      }}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <FairnessChart view={chartView} />
-              </div>
-
-              {/* Legend */}
-              <div className="flex items-center gap-5 mt-3 pt-3 border-t border-slate-50">
-                {[["≥95%", "#00c4a8", "Excellent"], ["≥92%", "#0ea5e9", "Good"], ["≥89%", "#f59e0b", "Fair"], ["<89%", "#ef4444", "Watch"]].map(([range, color, label]) => (
-                  <div key={label} className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} />
-                    <span className="text-[10px] text-slate-400">{range} — {label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* System Health */}
-            <div className="w-64 shrink-0 rounded-xl p-6 flex flex-col " style={{ background: "linear-gradient(160deg, #1c398e 0%, #162456 100%)" }}>
-              <div className="mb-5">
-                <h3 className="text-white font-bold text-base" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>System Health</h3>
-                <p className="text-teal-400/60 text-[10px] mt-0.5 tracking-wide">Real-time infrastructure status</p>
-              </div>
-
-              <div className="space-y-4 flex-1">
-                {[
-                  { label: "Uptime",           value: "99.98%", valueColor: "#00d4b4", bar: 99.98, barColor: "#00d4b4" },
-                  { label: "Model Version",    value: "v2.4.0-pro", valueColor: "#94b8d8", bar: null, barColor: null },
-                  { label: "Latent Response",  value: "180ms", valueColor: "#94b8d8", bar: null, barColor: null },
-                  { label: "Active Sessions",  value: "5,240", valueColor: "#94b8d8", bar: null, barColor: null },
-                ].map(({ label, value, valueColor, bar, barColor }) => (
-                  <div key={label}>
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-[11px] text-slate-400">{label}</span>
-                      <span className="text-[11px] font-bold font-mono" style={{ color: valueColor }}>{value}</span>
-                    </div>
-                    {bar !== null && barColor && (
-                      <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
-                        <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${bar}%`, background: `linear-gradient(90deg, ${barColor}, #00a8d0)` }} />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Status indicators */}
-              <div className="mt-5 pt-4 border-t space-y-2" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
-                {[["API Gateway", true], ["AI Model", true], ["Storage", true]].map(([svc, ok]) => (
-                  <div key={svc as string} className="flex items-center justify-between">
-                    <span className="text-[10px] text-slate-500">{svc as string}</span>
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-1.5 h-1.5 rounded-full" style={{ background: ok ? "#00d4b4" : "#ef4444", animation: "pulse 2s infinite" }} />
-                      <span className="text-[10px]" style={{ color: ok ? "#00d4b4" : "#f87171" }}>{ok ? "Online" : "Down"}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <button className="mt-5 w-full py-2.5 rounded-lg text-xs font-bold tracking-widest uppercase transition-all hover:opacity-90 active:scale-95"
-                style={{ background: "rgba(0,212,180,0.12)", color: "#00d4b4", border: "1px solid rgba(0,212,180,0.2)" }}>
-                View Log Details
-              </button>
-            </div>
-          </div>
+          
 
           {/* ── Recent User Activity ── */}
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -158,7 +192,7 @@ export default function AdminDashboard() {
                     className="pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all text-slate-600 placeholder:text-slate-300"
                   />
                 </div>
-                <button className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white transition-all hover:opacity-90"
+                <button onClick={() => void handleExport()} className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white transition-all hover:opacity-90"
                   style={{ background: "linear-gradient(135deg, #1c398e, #1c398e)" }}>
 
                   <Plus className="h-4 w-4" />Export

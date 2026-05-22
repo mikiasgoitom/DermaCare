@@ -16,6 +16,7 @@ import {
   getRefreshToken,
   setTokens as storeTokens,
   clearTokens as removeTokens,
+  AUTH_EXPIRED_EVENT,
   ApiError,
 } from "@/lib/api/client";
 
@@ -90,6 +91,27 @@ export function useAuth(): AuthContextType {
   useEffect(() => {
     initializeAuth();
   }, [initializeAuth]);
+
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      setState({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        error: "Session expired. Please log in again.",
+      });
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    }
+
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+      }
+    };
+  }, []);
 
   /**
    * Login with email and password

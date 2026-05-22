@@ -12,9 +12,9 @@ import {
 
 const SETTING_TABS = [
   { label: "Profile & Security", icon: LucideShieldIcon,  href: "/admin-settings/profile" },
-  { label: "System Config",      icon: LucideSlidersIcon, href: "/admin-settings/config" },
-  { label: "Model Management",   icon: LucideCpuIcon,     href: "/admin-settings/model" },
-  { label: "Notifications",      icon: LucideBellIcon,    href: "/admin-settings/notifications" },
+  // { label: "System Config",      icon: LucideSlidersIcon, href: "/admin-settings/config" },
+  // { label: "Model Management",   icon: LucideCpuIcon,     href: "/admin-settings/model" },
+  // { label: "Notifications",      icon: LucideBellIcon,    href: "/admin-settings/notifications" },
   { label: "About System",       icon: LucideInfoIcon,    href: "/admin-settings/about" },
 ];
 

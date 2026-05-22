@@ -9,6 +9,8 @@ export interface Clinic {
   department?: string;
   region?: string;
   city?: string;
+  facility_type?: string;
+  ownership_type?: string;
   status: "active" | "pending" | "suspended" | string;
   created_at: string;
 }
@@ -48,6 +50,8 @@ function mapClinic(clinic: BackendClinic): Clinic {
     department: "",
     region: clinic.region,
     city: clinic.city,
+    facility_type: clinic.facility_type,
+    ownership_type: clinic.ownership_type,
     status: clinic.status ?? "pending",
     created_at: clinic.created_at ?? "",
   };
@@ -77,6 +81,8 @@ export const onboardClinic = (data: OnboardClinicPayload): Promise<Clinic> => {
     department: "",
     region: data.region,
     city: data.city,
+    facility_type: data.facility_type,
+    ownership_type: data.ownership_type,
     status: "pending",
     created_at: new Date().toISOString(),
   }));

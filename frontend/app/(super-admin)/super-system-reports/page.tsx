@@ -29,13 +29,6 @@ const PLAN_STYLE: Record<string, string> = {
   Basic:        "bg-slate-100 text-slate-600",
 };
 
-// ── Fairness by clinic ────────────────────────────────────────────────────────
-const FAIRNESS = [
-  { label: "Type I–II",   global: 95.8, best: "Hadassah (97.1%)", worst: "Clinique Dakar (88.4%)" },
-  { label: "Type III–IV", global: 93.9, best: "Memorial (96.0%)",  worst: "Accra (89.1%)" },
-  { label: "Type V–VI",   global: 91.2, best: "Cairo (93.8%)",     worst: "Clinique Dakar (82.1%)" },
-];
-
 // ── IQA failure breakdown ─────────────────────────────────────────────────────
 const IQA_FAILURES = [
   { label: "Blur",  value: 41, color: "#7c3aed" },
@@ -217,16 +210,6 @@ export default function SuperAdminReportsPage() {
               </h1>
               <p className="text-sm text-slate-400 mt-0.5">Cross-tenant analytics — all clinics, real-time model metrics, fairness & growth.</p>
             </div>
-            {/* Period toggle */}
-            <div className="flex gap-1 bg-white rounded-xl p-1 border border-slate-100 shadow-sm">
-              {(["weekly", "monthly"] as const).map(v => (
-                <button key={v} onClick={() => setPeriod(v)}
-                  className="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wide transition-all"
-                  style={{ background: period === v ? "#7c3aed" : "transparent", color: period === v ? "white" : "#94a3b8" }}>
-                  {v}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* ── Stat cards ── */}
@@ -248,29 +231,7 @@ export default function SuperAdminReportsPage() {
           </div>
 
           {/* ── Growth + IQA row ── */}
-          <div className="flex gap-5">
-            {/* Growth chart */}
-            <div className="flex-1 bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-700 uppercase tracking-widest">Platform Analysis Volume</h2>
-                  <p className="text-xs text-slate-400 mt-0.5">Total analyses across all clinics (thousands)</p>
-                </div>
-                <span className="text-xs font-bold px-2.5 py-1 rounded-lg" style={{ background: "#f5f3ff", color: "#7c3aed" }}>
-                  +137% YoY
-                </span>
-              </div>
-              <GrowthChart />
-            </div>
-
-            {/* IQA donut */}
-            <div className="w-72 bg-white rounded-xl shadow-sm p-6 shrink-0">
-              <h2 className="text-sm font-bold text-slate-700 uppercase tracking-widest mb-1">IQA Failure Breakdown</h2>
-              <p className="text-xs text-slate-400 mb-4">Global platform average</p>
-              <IQAChart />
-            </div>
-          </div>
-
+          
           {/* ── Clinic performance table ── */}
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -338,44 +299,8 @@ export default function SuperAdminReportsPage() {
           </div>
 
           {/* ── Fairness + Conditions row ── */}
-          <div className="flex gap-5">
             {/* Fairness analysis */}
-            <div className="flex-1 bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-center justify-between mb-5">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-700 uppercase tracking-widest">Global Fairness Analysis</h2>
-                  <p className="text-xs text-slate-400 mt-0.5">Fitzpatrick scale performance across all clinics</p>
-                </div>
-                <button className="text-xs font-semibold text-violet-600 hover:underline">Clinic breakdown →</button>
-              </div>
-              <div className="space-y-5">
-                {FAIRNESS.map(({ label, global, best, worst }) => (
-                  <div key={label}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm font-semibold text-slate-700">{label}</span>
-                      <span className="text-sm font-bold" style={{ color: confColor(global) }}>{global}%</span>
-                    </div>
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2">
-                      <div className="h-full rounded-full transition-all duration-700"
-                        style={{ width: `${global}%`, background: confColor(global) }} />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400">
-                      <span>🏆 Best: <span className="font-semibold text-teal-600">{best}</span></span>
-                      <span>⚠ Lowest: <span className="font-semibold text-rose-400">{worst}</span></span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {/* Colour legend */}
-              <div className="flex items-center gap-5 mt-5 pt-4 border-t border-slate-50">
-                {[["#0d9488","≥95% Excellent"],["#0ea5e9","≥92% Good"],["#f59e0b","≥89% Fair"],["#ef4444","<89% Watch"]].map(([color, label]) => (
-                  <div key={label} className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} />
-                    <span className="text-[10px] text-slate-400">{label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+           
 
             {/* Condition mix */}
             <div className="w-72 bg-white rounded-xl shadow-sm p-6 shrink-0">
@@ -402,7 +327,7 @@ export default function SuperAdminReportsPage() {
               </div>
               <p className="text-[10px] text-slate-400 mt-2">42,901 total analyses</p>
             </div>
-          </div>
+          
 
           {/* ── Model health ── */}
           <div className="bg-white rounded-xl shadow-sm p-6">
@@ -424,21 +349,6 @@ export default function SuperAdminReportsPage() {
                   <p className="text-[9px] uppercase tracking-widest text-slate-400 mb-2">{label}</p>
                   <p className="text-2xl font-black" style={{ fontFamily: "'Space Grotesk', sans-serif", color: color as string }}>{value}</p>
                   <p className="text-[10px] text-slate-400 mt-1">Validation set</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Fairness per type — thin bars */}
-            <div className="mt-5 pt-5 border-t border-slate-50 grid grid-cols-3 gap-4">
-              {[["Type I–II", 95.8], ["Type III–IV", 93.9], ["Type V–VI", 91.2]].map(([label, val]) => (
-                <div key={label as string}>
-                  <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-slate-500 font-medium">{label}</span>
-                    <span className="font-bold" style={{ color: confColor(val as number) }}>{val}%</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${val as number}%`, background: confColor(val as number) }} />
-                  </div>
                 </div>
               ))}
             </div>
