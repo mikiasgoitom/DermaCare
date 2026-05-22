@@ -13,7 +13,9 @@ import uuid
 import os
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Any, cast
+
+send_invite_task: Any = cast(Any, send_invite_email)
 
 CLINIC_ADMIN_RESPONSE_EXAMPLE = {
     "success": True,
@@ -87,6 +89,105 @@ class MemberCreateBody(BaseModel):
             }
         }
     }
+
+
+async def _ensure_role_id(db: AsyncSession, role_name: str, now: datetime) -> str:
+    role_row = await db.execute(
+        text("SELECT id FROM roles WHERE name = :name"), {"name": role_name}
+    )
+    role_obj = role_row.mappings().first()
+    if role_obj:
+        return str(role_obj["id"])
+
+    role_id = str(uuid.uuid4())
+    await db.execute(
+        text(
+            "INSERT INTO roles (id, name, description, created_at) "
+            "VALUES (:id, :name, :description, :now)"
+        ),
+        {
+            "id": role_id,
+            "name": role_name,
+            "description": role_name.replace("_", " ").title(),
+            "now": now,
+        },
+    )
+    return role_id
+
+
+async def _lookup_role_name(db: AsyncSession, role_id: str) -> Optional[str]:
+    role_row = await db.execute(text("SELECT name FROM roles WHERE id = :id"), {"id": role_id})
+    role_obj = role_row.mappings().first()
+    return role_obj["name"] if role_obj else None
+
+
+async def _ensure_clinician_membership(
+    db: AsyncSession,
+    *,
+    user_id: str,
+    clinic_id: str,
+    department: Optional[str],
+    now: datetime,
+) -> None:
+    if not clinic_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Clinician membership requires a clinic_id",
+        )
+
+    role_id = await _ensure_role_id(db, "clinician", now)
+
+    await db.execute(
+        text("DELETE FROM user_roles WHERE user_id = :uid AND clinic_id = :cid"),
+        {"uid": user_id, "cid": clinic_id},
+    )
+    await db.execute(
+        text(
+            "INSERT INTO user_roles (id, user_id, role_id, clinic_id) "
+            "VALUES (:id, :uid, :rid, :cid)"
+        ),
+        {
+            "id": str(uuid.uuid4()),
+            "uid": user_id,
+            "rid": role_id,
+            "cid": clinic_id,
+        },
+    )
+
+    member_row = await db.execute(
+        text("SELECT id FROM clinic_members WHERE user_id = :uid AND clinic_id = :cid"),
+        {"uid": user_id, "cid": clinic_id},
+    )
+    existing_member = member_row.mappings().first()
+    if existing_member:
+        await db.execute(
+            text(
+                "UPDATE clinic_members SET role_id = :role_id, status = 'inactive', "
+                "invite_state = 'pending', department = :department, updated_at = :now "
+                "WHERE id = :id"
+            ),
+            {
+                "id": str(existing_member["id"]),
+                "role_id": role_id,
+                "department": department,
+                "now": now,
+            },
+        )
+    else:
+        await db.execute(
+            text(
+                "INSERT INTO clinic_members (id, clinic_id, user_id, role_id, department, status, invite_state, joined_at, created_at, updated_at) "
+                "VALUES (:id, :clinic_id, :user_id, :role_id, :department, 'inactive', 'pending', NULL, :now, :now)"
+            ),
+            {
+                "id": str(uuid.uuid4()),
+                "clinic_id": clinic_id,
+                "user_id": user_id,
+                "role_id": role_id,
+                "department": department,
+                "now": now,
+            },
+        )
 
 
 class MemberUpdateBody(BaseModel):
@@ -238,8 +339,16 @@ async def list_members(
     count_q = select(func.count()).select_from(ClinicMember).where(ClinicMember.clinic_id == clinic_id)
 
     if role:
-        query = query.where(ClinicMember.role == role)
-        count_q = count_q.where(ClinicMember.role == role)
+        role_row = await db.execute(text("SELECT id FROM roles WHERE name = :name"), {"name": role})
+        role_obj = role_row.mappings().first()
+        if not role_obj:
+            return {
+                "success": True,
+                "data": [],
+                "meta": {"page": page, "limit": limit, "total": 0},
+            }
+        query = query.where(ClinicMember.role_id == role_obj["id"])
+        count_q = count_q.where(ClinicMember.role_id == role_obj["id"])
     if status:
         query = query.where(ClinicMember.status == status)
         count_q = count_q.where(ClinicMember.status == status)
@@ -260,11 +369,12 @@ async def list_members(
             {"uid": str(m.user_id)},
         )
         user_info = user_row.mappings().first()
+        role_name = await _lookup_role_name(db, str(m.role_id))
         entry = {
             "id": str(m.id),
             "clinic_id": str(m.clinic_id),
             "user_id": str(m.user_id),
-            "role": m.role.value if m.role else None,
+            "role": role_name,
             "department": m.department,
             "status": m.status.value if m.status else None,
             "invite_state": m.invite_state.value if m.invite_state else None,
@@ -320,16 +430,14 @@ async def create_member(
             {"id": new_user_id, "email": body.email, "full_name": body.full_name, "now": now},
         )
 
-    # Create clinic member
-    member = ClinicMember(
-        clinic_id=clinic_id,
+    # Always onboard clinic-admin created members as clinicians.
+    await _ensure_clinician_membership(
+        db,
         user_id=new_user_id,
-        role=body.role,
+        clinic_id=clinic_id,
         department=body.department,
-        status=MemberStatus.inactive,
-        invite_state=InviteState.pending,
+        now=now,
     )
-    db.add(member)
 
     # Create invitation
     invitation_id = str(uuid.uuid4())
@@ -337,12 +445,11 @@ async def create_member(
     await db.execute(
         text(
             "INSERT INTO invitations (id, email, role, clinic_id, token, expires_at, invited_by, created_at) "
-            "VALUES (:id, :email, :role, :clinic_id, :token, :expires_at, :invited_by, :now)"
+            "VALUES (:id, :email, 'clinician', :clinic_id, :token, :expires_at, :invited_by, :now)"
         ),
         {
             "id": invitation_id,
             "email": body.email,
-            "role": body.role,
             "clinic_id": clinic_id,
             "token": token,
             "expires_at": now + timedelta(days=7),
@@ -352,12 +459,12 @@ async def create_member(
     )
 
     await db.commit()
-    send_invite_email.delay(invitation_id, str(clinic_id))
+    send_invite_task.delay(invitation_id, str(clinic_id))
 
     return {
         "success": True,
         "data": {
-            "member_id": str(member.id),
+            "role": "clinician",
             "user_id": new_user_id,
             "invitation_token": token,
             "message": "Member created and invitation sent",
@@ -389,7 +496,7 @@ async def get_member(
         "id": str(member.id),
         "clinic_id": str(member.clinic_id),
         "user_id": str(member.user_id),
-        "role": member.role.value if member.role else None,
+        "role": await _lookup_role_name(db, str(member.role_id)),
         "department": member.department,
         "status": member.status.value if member.status else None,
         "invite_state": member.invite_state.value if member.invite_state else None,
@@ -420,7 +527,32 @@ async def update_member(
         raise HTTPException(status_code=404, detail="Member not found")
 
     if body.role is not None:
-        member.role = MemberRole(body.role)
+        role_id = await _ensure_role_id(db, body.role, datetime.now(timezone.utc))
+        member.role_id = uuid.UUID(role_id)
+
+        user_role_row = await db.execute(
+            text("SELECT id FROM user_roles WHERE user_id = :uid AND clinic_id = :cid"),
+            {"uid": str(member.user_id), "cid": str(clinic_id)},
+        )
+        user_role_obj = user_role_row.mappings().first()
+        if user_role_obj:
+            await db.execute(
+                text("UPDATE user_roles SET role_id = :rid WHERE id = :id"),
+                {"rid": role_id, "id": str(user_role_obj["id"])},
+            )
+        else:
+            await db.execute(
+                text(
+                    "INSERT INTO user_roles (id, user_id, role_id, clinic_id) "
+                    "VALUES (:id, :uid, :rid, :cid)"
+                ),
+                {
+                    "id": str(uuid.uuid4()),
+                    "uid": str(member.user_id),
+                    "rid": role_id,
+                    "cid": str(clinic_id),
+                },
+            )
     if body.department is not None:
         member.department = body.department
     if body.status is not None:
@@ -496,6 +628,7 @@ async def resend_invite(
     now = datetime.now(timezone.utc)
     invitation_id = str(uuid.uuid4())
     token = str(uuid.uuid4())
+    role_name = await _lookup_role_name(db, str(member.role_id)) or "clinician"
     await db.execute(
         text(
             "INSERT INTO invitations (id, email, role, clinic_id, token, expires_at, invited_by, created_at) "
@@ -504,7 +637,7 @@ async def resend_invite(
         {
             "id": invitation_id,
             "email": user_info["email"],
-            "role": member.role.value if member.role else "clinician",
+            "role": role_name,
             "clinic_id": str(clinic_id),
             "token": token,
             "expires_at": now + timedelta(days=7),
@@ -513,7 +646,7 @@ async def resend_invite(
         },
     )
     await db.commit()
-    send_invite_email.delay(invitation_id, str(clinic_id))
+    send_invite_task.delay(invitation_id, str(clinic_id))
 
     return {"success": True, "data": {"message": "Invitation resent"}}
 
@@ -616,7 +749,7 @@ async def approve_access_request(
         },
     )
     await db.commit()
-    send_invite_email.delay(invitation_id, str(clinic_id))
+    send_invite_task.delay(invitation_id, str(clinic_id))
 
     return {"success": True, "data": {"message": "Access request approved"}}
 

@@ -37,7 +37,6 @@ class ClinicStatus(str, enum.Enum):
 class MemberRole(str, enum.Enum):
     clinic_admin = "clinic_admin"
     clinician = "clinician"
-    staff = "staff"
 
 
 class MemberStatus(str, enum.Enum):
@@ -148,8 +147,18 @@ class ClinicMember(Base):
         nullable=False,
         index=True,
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
-    role: Mapped[MemberRole] = mapped_column(Enum(MemberRole, name="member_role"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    role_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("roles.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     department: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
     status: Mapped[MemberStatus] = mapped_column(
         Enum(MemberStatus, name="member_status"),
@@ -226,7 +235,12 @@ class AccessRequest(Base):
         default=uuid.uuid4,
         server_default=text("gen_random_uuid()"),
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     clinic_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("clinics.id", ondelete="CASCADE"),
@@ -244,7 +258,12 @@ class AccessRequest(Base):
         default=AccessRequestStatus.pending,
     )
     review_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -259,6 +278,8 @@ class AccessRequest(Base):
     )
 
     clinic: Mapped["Clinic"] = relationship("Clinic", back_populates="access_requests")
+    user = relationship("User", foreign_keys=[user_id])
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
 
     def __repr__(self):
         return f"<AccessRequest user={self.user_id} clinic={self.clinic_id}>"

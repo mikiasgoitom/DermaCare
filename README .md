@@ -88,6 +88,17 @@ Or run directly in a container:
 docker compose exec auth-service alembic -c /app/../../shared/migrations/../alembic.ini upgrade head
 ```
 
+### 6. Seed roles and demo users (optional)
+
+After migrations, seed canonical roles (`clinician`, `clinic_admin`, `super_admin`) and demo accounts:
+
+```bash
+docker compose exec auth-service python -m app.seed
+```
+
+Demo clinician login: `clinician@hospital.et` / `Clinician123!` (linked to the demo clinic via `user_roles.clinic_id` and `clinic_members.role_id`).
+```
+
 ## API Gateway Routing
 
 | Path Pattern                | Upstream Service      |
