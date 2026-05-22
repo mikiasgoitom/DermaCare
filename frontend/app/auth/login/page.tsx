@@ -13,11 +13,26 @@ function getDashboardRoute(role?: string | null) {
   switch (role) {
     case "super_admin":
       return "/superadmin-dashboard";
+    case "clinical_admin":
     case "clinic_admin":
+    case "administrator":
       return "/admin-dashboard";
     case "clinician":
-    default:
       return "/dashboard";
+    default:
+      return null;
+  }
+}
+
+function getStoredRole(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem("user");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { role?: string | null };
+    return parsed.role ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -33,7 +48,10 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      router.push(getDashboardRoute(user?.role));
+      const target = getDashboardRoute(user?.role ?? getStoredRole());
+      if (target) {
+        router.push(target);
+      }
     }
   }, [isAuthenticated, router, user?.role]);
 
@@ -56,8 +74,13 @@ export default function LoginPage() {
         localStorage.removeItem("rememberEmail");
       }
 
-      toast.success("Login successful! Redirecting...");
-      router.push(getDashboardRoute(user?.role));
+      const target = getDashboardRoute(user?.role ?? getStoredRole());
+      if (target) {
+        toast.success("Login successful! Redirecting...");
+        router.push(target);
+      } else {
+        toast.error("Login succeeded, but role routing is unavailable. Please contact support.");
+      }
     } catch (err) {
       const errorMessage = error || "Login failed. Please try again.";
       toast.error(errorMessage);
