@@ -21,6 +21,9 @@ type UIClinician = {
   avatar: string;
   avatarBg: string;
   status: string;
+  department?: string;
+  invite_state?: string;
+  created_at?: string;
 };
 
 // clinicians will be loaded from the API
@@ -264,7 +267,7 @@ function UserManagementPage() {
                     {/* Invite */}
                     <td className="px-6 py-4 text-sm text-slate-600">{(c.invite_state || "").toUpperCase()}</td>
                     {/* Created */}
-                    <td className="px-6 py-4 text-sm text-slate-500">{new Date(c.created_at).toLocaleString()}</td>
+                    <td className="px-6 py-4 text-sm text-slate-500">{c.created_at ? new Date(c.created_at).toLocaleString() : "-"}</td>
                     {/* Actions */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
