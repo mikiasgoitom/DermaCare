@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   Check,
   Shield,
@@ -203,11 +204,11 @@ export default function UploadPage() {
           className={`grid gap-6 items-start ${
             result
               ? "lg:grid-cols-[340px_1fr]"
-              : "lg:grid-cols-[1fr_280px]"
+              : "lg:grid-cols-[1fr_auto]"
           }`}
         >
-          {/* LEFT COLUMN */}
-          <div className="space-y-5">
+          {/* LEFT COLUMN - UPLOAD */}
+          <div>
             {/* UPLOAD AREA */}
             <div
               onDragOver={(e) => {
@@ -302,12 +303,13 @@ export default function UploadPage() {
                 </div>
               )}
             </div>
+          </div>
 
-            {/* SIDE INFO */}
-            {!result && (
-              <>
-                {/* SECURITY */}
-                <div className="bg-[#0f2744] rounded-3xl p-6 relative overflow-hidden">
+          {/* RIGHT COLUMN - INFO */}
+          {!result && (
+            <div className="space-y-5 lg:max-w-[340px]">
+              {/* SECURITY */}
+              <div className="bg-[#0f2744] rounded-3xl p-6 relative overflow-hidden">
                   <div className="absolute -bottom-8 -right-8 opacity-10">
                     <Lock className="w-32 h-32 text-white" />
                   </div>
@@ -353,9 +355,8 @@ export default function UploadPage() {
                     ))}
                   </ul>
                 </div>
-              </>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* RESULTS */}
           {result && (

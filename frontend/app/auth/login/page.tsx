@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { Mail, Lock, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useAuthContext } from "@/hooks";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 function getDashboardRoute(role?: string | null) {
   switch (role) {
@@ -41,6 +42,7 @@ export default function LoginPage() {
     clearError();
 
     if (!email || !password) {
+      toast.error("Please fill in all fields");
       return;
     }
 
@@ -54,9 +56,11 @@ export default function LoginPage() {
         localStorage.removeItem("rememberEmail");
       }
 
+      toast.success("Login successful! Redirecting...");
       router.push(getDashboardRoute(user?.role));
     } catch (err) {
-      // Error is handled by the auth context and displayed via `error` state
+      const errorMessage = error || "Login failed. Please try again.";
+      toast.error(errorMessage);
       console.error("Login failed:", err);
     }
   };
@@ -90,13 +94,6 @@ export default function LoginPage() {
               Sign in with your assigned account
             </p>
           </div>
-
-          {/* Error Alert */}
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
