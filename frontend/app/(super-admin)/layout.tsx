@@ -25,7 +25,7 @@ export default async function SuperAdminLayout({
 
   // Wrong role → send to their correct dashboard
   if (session.role !== "super_admin") {
-    if (session.role === "clinic_admin") redirect("/dashboard");
+    if (session.role === "clinic_admin") redirect("/admin-dashboard");
     if (session.role === "clinician")   redirect("/dashboard");
     redirect("/auth/login");
   }

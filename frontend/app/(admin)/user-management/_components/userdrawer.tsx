@@ -23,12 +23,15 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
 }
 
 
-const CLINICAL_ROLES = ["Dermatologist", "Lab Technician", "Pathologist", "Radiologist", "System Admin", "Nurse Practitioner"];
+const ROLE_TO_DEPARTMENT: Record<string, string> = {
+  clinician: "Dermatology",
+};
+
 function AddUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("Dermatologist");
-  const [department, setDepartment] = useState("");
+  const [role, setRole] = useState("clinician");
+  const [department, setDepartment] = useState(ROLE_TO_DEPARTMENT.clinician);
   const [mfa, setMfa] = useState(true);
   const [restricted, setRestricted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -136,26 +139,18 @@ function AddUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Clinical Role</label>
-                  <div className="relative">
-                    <select
-                      value={role}
-                      onChange={e => setRole(e.target.value)}
-                      className="input-ring w-full appearance-none px-4 py-3 text-sm rounded-xl border text-slate-700 transition-all cursor-pointer"
-                      style={{ background: "#f8fafc", borderColor: "#e2e8f0" }}
-                    >
-                      {CLINICAL_ROLES.map(r => <option key={r}>{r}</option>)}
-                    </select>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={2} className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                      <polyline points="6 9 12 15 18 9" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </div>
+                  <input
+                    value="Clinician"
+                    readOnly
+                    className="input-ring w-full px-4 py-3 text-sm rounded-xl border text-slate-700 transition-all"
+                    style={{ background: "#f8fafc", borderColor: "#e2e8f0" }}
+                  />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Department</label>
                   <input
                     value={department}
-                    onChange={e => setDepartment(e.target.value)}
-                    placeholder="Oncology"
+                    readOnly
                     className="input-ring w-full px-4 py-3 text-sm rounded-xl border text-slate-700 placeholder:text-slate-300 transition-all"
                     style={{ background: "#f8fafc", borderColor: "#e2e8f0" }}
                   />
