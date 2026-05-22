@@ -7,6 +7,7 @@ export interface SuperAdminAdmin {
   phone?: string;
   status?: string;
   created_at?: string;
+  last_login_at?: string;
   clinic_id?: string;
   clinic_name?: string;
 }
@@ -18,6 +19,7 @@ type BackendAdmin = {
   phone?: string;
   status?: string;
   created_at?: string;
+  last_login_at?: string;
   clinic_id?: string;
   clinic_name?: string;
 };
@@ -30,6 +32,7 @@ function mapAdmin(admin: BackendAdmin): SuperAdminAdmin {
     phone: admin.phone,
     status: admin.status,
     created_at: admin.created_at,
+    last_login_at: admin.last_login_at,
     clinic_id: admin.clinic_id,
     clinic_name: admin.clinic_name,
   };
