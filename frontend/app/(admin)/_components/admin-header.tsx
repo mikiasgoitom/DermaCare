@@ -44,8 +44,8 @@ export function AdminHeader() {
   const pathname = usePathname();
   const crumbs = getCrumbs(pathname);
   const { user } = useAuthContext();
-  const displayName = user?.full_name ?? user?.email ?? "";
-  const roleLabel = user?.role === "super_admin" ? "Super Admin" : user?.role === "administrator" ? "System Admin" : user?.role === "clinician" ? "Clinician" : "";
+  const displayName = user?.full_name ?? user?.email ?? "User";
+  const roleLabel = user?.role === "super_admin" ? "Super Admin" : user?.role === "clinic_admin" ? "System Admin" : user?.role === "clinician" ? "Clinician" : "User";
 
   return (
     <header className="bg-white border-b border-slate-100 px-8 py-3.5 flex items-center justify-between shrink-0">
@@ -69,8 +69,8 @@ export function AdminHeader() {
         </button>
         <div className="flex items-center gap-2.5 pl-3 border-l border-slate-100">
           <div className="text-right">
-            <p className="text-xs font-bold text-slate-700 leading-tight">Dr. Aris Thorne</p>
-            <p className="text-[9px] text-slate-400 uppercase tracking-widest">System Admin</p>
+            <p className="text-xs font-bold text-slate-700 leading-tight">{displayName}</p>
+            <p className="text-[9px] text-slate-400 uppercase tracking-widest">{roleLabel}</p>
           </div>
           <div className="w-8 h-8 rounded-full overflow-hidden border-2 border-teal-200">
             <svg viewBox="0 0 32 32" className="w-full h-full" aria-hidden="true">

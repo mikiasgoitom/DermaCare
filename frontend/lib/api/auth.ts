@@ -10,7 +10,7 @@ export interface RegisterPayload {
   email: string;
   password: string;
   full_name?: string;
-  role?: "clinician" | "administrator" | "super_admin";
+  role?: "clinician" | "clinic_admin" | "super_admin";
 }
 
 // Response Models
