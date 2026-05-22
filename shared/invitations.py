@@ -15,7 +15,7 @@ def invite_expires_at(now: datetime | None = None) -> datetime:
 
 
 def build_activation_url(token: str) -> str:
-    frontend_base = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    frontend_base = os.getenv("FRONTEND_URL", "http://16.170.250.64:3000").rstrip("/")
     query = urlencode({"token": token})
     return f"{frontend_base}/auth/activate?{query}"
 
