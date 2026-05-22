@@ -1,5 +1,6 @@
 const BASE_URL = "http://16.170.250.64:8080";
 export const API_BASE_URL = BASE_URL;
+export const AUTH_EXPIRED_EVENT = "auth:expired";
 
 // Track if we're currently refreshing to avoid multiple refresh attempts
 let isRefreshing = false;
@@ -47,6 +48,11 @@ export function clearTokens(): void {
   localStorage.removeItem("user");
 }
 
+function notifyAuthExpired(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+}
+
 /**
  * Attempt to refresh the access token using the refresh token
  */
@@ -77,6 +83,7 @@ async function refreshAccessToken(): Promise<string | null> {
       if (!response.ok) {
         // Refresh failed, clear tokens and redirect to login
         clearTokens();
+        notifyAuthExpired();
         if (typeof window !== "undefined") {
           window.location.href = "/auth/login";
         }
@@ -92,6 +99,7 @@ async function refreshAccessToken(): Promise<string | null> {
     } catch (error) {
       console.error("Token refresh failed:", error);
       clearTokens();
+      notifyAuthExpired();
       if (typeof window !== "undefined") {
         window.location.href = "/auth/login";
       }
@@ -152,6 +160,14 @@ export async function apiFetch<T = unknown>(
   }
 
   if (!res.ok) {
+    if (res.status === 401) {
+      clearTokens();
+      notifyAuthExpired();
+      if (typeof window !== "undefined") {
+        window.location.href = "/auth/login";
+      }
+    }
+
     let errorData: ApiErrorResponse = {};
     try {
       errorData = await res.json();
