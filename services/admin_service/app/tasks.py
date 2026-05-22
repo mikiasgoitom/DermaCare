@@ -6,7 +6,7 @@ from celery import Celery
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session as SyncSession, sessionmaker
 
-from shared.invite_delivery import deliver_invitation_email
+from shared.invite_delivery import InviteEmailError, deliver_invitation_email
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 celery = Celery("admin_service", broker=REDIS_URL)
@@ -29,7 +29,12 @@ def send_invite_email(invitation_id: str):
 
 def queue_invite_email(invitation_id: str) -> None:
     """Deliver invite email synchronously after the DB transaction commits."""
-    deliver_invitation_email(invitation_id)
+    try:
+        deliver_invitation_email(invitation_id)
+    except InviteEmailError:
+        raise
+    except Exception as exc:
+        raise InviteEmailError(str(exc)) from exc
 
 
 @celery.task

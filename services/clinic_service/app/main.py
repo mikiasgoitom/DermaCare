@@ -1,7 +1,11 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.routes import clinic_admin, clinician
+
+logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="DermaCare Clinic Service", version="1.0.0")
 

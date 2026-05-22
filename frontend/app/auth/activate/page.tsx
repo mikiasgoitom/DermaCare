@@ -197,9 +197,9 @@ export default function ActivationPage() {
                     {invite.role_label}
                     {invite.clinic_name ? ` · ${invite.clinic_name}` : ""}
                   </p>
-                  {invite.invited_by_name && (
-                    <p className="text-[10px] text-slate-400">Invited by {invite.invited_by_name}</p>
-                  )}
+                  <p className="text-[10px] text-slate-400">
+                    DermaCare invitation{invite.clinic_name ? ` · ${invite.clinic_name}` : ""}
+                  </p>
                 </div>
               </div>
 

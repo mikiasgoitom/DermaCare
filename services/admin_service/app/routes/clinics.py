@@ -6,6 +6,7 @@ from shared.auth import require_role
 import uuid
 from datetime import datetime, timezone
 from app.tasks import queue_invite_email
+from shared.invite_delivery import InviteEmailError
 from shared.invitations import invite_expires_at
 from pydantic import BaseModel
 from typing import Optional
@@ -224,6 +225,21 @@ async def onboard_clinic(
         {"id": str(uuid.uuid4()), "uid": user_id, "rid": actual_role_id, "cid": clinic_id},
     )
 
+    # Clinic membership for the invited clinic administrator
+    await db.execute(
+        text(
+            "INSERT INTO clinic_members (id, clinic_id, user_id, role_id, status, invite_state, joined_at, created_at, updated_at) "
+            "VALUES (:id, :cid, :uid, :rid, 'inactive', 'pending', NULL, :now, :now)"
+        ),
+        {
+            "id": str(uuid.uuid4()),
+            "cid": clinic_id,
+            "uid": user_id,
+            "rid": actual_role_id,
+            "now": now,
+        },
+    )
+
     # Create invitation
     await db.execute(
         text(
@@ -238,7 +254,18 @@ async def onboard_clinic(
     )
 
     await db.commit()
-    queue_invite_email(invitation_id)
+
+    try:
+        queue_invite_email(invitation_id)
+    except InviteEmailError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "message": "Clinic was created but the invitation email could not be sent.",
+                "error": str(exc),
+                "invitation_id": invitation_id,
+            },
+        ) from exc
 
     return {
         "success": True,
@@ -246,6 +273,7 @@ async def onboard_clinic(
             "clinic_id": clinic_id,
             "user_id": user_id,
             "invitation_token": token,
+            "role": "clinic_admin",
             "message": "Clinic onboarded successfully",
         },
     }

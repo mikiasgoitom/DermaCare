@@ -17,7 +17,11 @@ from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, model_validator
 
 from shared.role_constants import CLINIC_SCOPED_ROLES, ROLE_SUPER_ADMIN
-from shared.invitations import INVITE_EXPIRE_HOURS, role_display_name
+from shared.invitations import (
+    INVITE_EXPIRE_HOURS,
+    normalize_invitation_role,
+    role_display_name,
+)
 
 AUTH_RESPONSE_EXAMPLE = {
     "success": True,
@@ -539,7 +543,7 @@ async def validate_invitation(
         "data": {
             "valid": valid,
             "email": invitation.email,
-            "role": invitation.role,
+            "role": normalize_invitation_role(invitation.role),
             "role_label": role_display_name(invitation.role),
             "clinic_name": clinic_name,
             "invited_by_name": invited_by_name,

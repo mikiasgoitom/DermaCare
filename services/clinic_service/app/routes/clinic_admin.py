@@ -9,7 +9,8 @@ from app.models import (
     MemberRole, MemberStatus, InviteState, AccessRequestStatus,
 )
 from app.tasks import queue_invite_email
-from shared.invitations import invite_expires_at
+from shared.invite_delivery import InviteEmailError
+from shared.invitations import invite_expires_at, normalize_invitation_role
 import uuid
 import os
 from datetime import datetime, timezone
@@ -120,21 +121,22 @@ async def _lookup_role_name(db: AsyncSession, role_id: str) -> Optional[str]:
     return role_obj["name"] if role_obj else None
 
 
-async def _ensure_clinician_membership(
+async def _ensure_member_membership(
     db: AsyncSession,
     *,
     user_id: str,
     clinic_id: str,
+    role_name: str,
     department: Optional[str],
     now: datetime,
 ) -> None:
     if not clinic_id:
         raise HTTPException(
             status_code=400,
-            detail="Clinician membership requires a clinic_id",
+            detail="Clinic membership requires a clinic_id",
         )
 
-    role_id = await _ensure_role_id(db, "clinician", now)
+    role_id = await _ensure_role_id(db, role_name, now)
 
     await db.execute(
         text("DELETE FROM user_roles WHERE user_id = :uid AND clinic_id = :cid"),
@@ -429,11 +431,15 @@ async def create_member(
             {"id": new_user_id, "email": body.email, "full_name": body.full_name, "now": now},
         )
 
-    # Always onboard clinic-admin created members as clinicians.
-    await _ensure_clinician_membership(
+    invite_role = (body.role or "clinician").strip().lower()
+    if invite_role not in {"clinician", "clinic_admin"}:
+        invite_role = "clinician"
+
+    await _ensure_member_membership(
         db,
         user_id=new_user_id,
         clinic_id=clinic_id,
+        role_name=invite_role,
         department=body.department,
         now=now,
     )
@@ -444,11 +450,12 @@ async def create_member(
     await db.execute(
         text(
             "INSERT INTO invitations (id, email, role, clinic_id, token, expires_at, invited_by, created_at) "
-            "VALUES (:id, :email, 'clinician', :clinic_id, :token, :expires_at, :invited_by, :now)"
+            "VALUES (:id, :email, :role, :clinic_id, :token, :expires_at, :invited_by, :now)"
         ),
         {
             "id": invitation_id,
             "email": body.email,
+            "role": invite_role,
             "clinic_id": clinic_id,
             "token": token,
             "expires_at": invite_expires_at(now),
@@ -458,15 +465,28 @@ async def create_member(
     )
 
     await db.commit()
-    queue_invite_email(invitation_id, str(clinic_id))
+
+    try:
+        queue_invite_email(invitation_id, str(clinic_id))
+    except InviteEmailError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "message": "Clinician was created but the invitation email could not be sent.",
+                "error": str(exc),
+                "invitation_id": invitation_id,
+                "hint": "Check SMTP settings and clinic-service logs, then use resend-invite.",
+            },
+        ) from exc
 
     return {
         "success": True,
         "data": {
-            "role": "clinician",
+            "role": invite_role,
             "user_id": new_user_id,
             "invitation_token": token,
-            "message": "Member created and invitation sent",
+            "email_sent": True,
+            "message": "Member created and invitation email sent",
         },
     }
 
@@ -645,9 +665,19 @@ async def resend_invite(
         },
     )
     await db.commit()
-    queue_invite_email(invitation_id, str(clinic_id))
 
-    return {"success": True, "data": {"message": "Invitation resent"}}
+    try:
+        queue_invite_email(invitation_id, str(clinic_id))
+    except InviteEmailError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "message": "Invitation was created but the email could not be sent.",
+                "error": str(exc),
+            },
+        ) from exc
+
+    return {"success": True, "data": {"message": "Invitation resent", "email_sent": True}}
 
 
 # ---------- Access Requests ----------
@@ -739,7 +769,7 @@ async def approve_access_request(
         {
             "id": invitation_id,
             "email": email,
-            "role": req.role_requested,
+            "role": normalize_invitation_role(req.role_requested),
             "clinic_id": str(clinic_id),
             "token": token,
             "expires_at": invite_expires_at(now),
@@ -748,9 +778,19 @@ async def approve_access_request(
         },
     )
     await db.commit()
-    queue_invite_email(invitation_id, str(clinic_id))
 
-    return {"success": True, "data": {"message": "Access request approved"}}
+    try:
+        queue_invite_email(invitation_id, str(clinic_id))
+    except InviteEmailError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "message": "Request approved but invitation email could not be sent.",
+                "error": str(exc),
+            },
+        ) from exc
+
+    return {"success": True, "data": {"message": "Access request approved", "email_sent": True}}
 
 
 @router.post("/access-requests/{id}/reject")

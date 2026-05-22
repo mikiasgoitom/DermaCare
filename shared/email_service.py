@@ -58,19 +58,22 @@ def send_email(
     use_tls = os.getenv("SMTP_USE_TLS", "true").lower() in {"1", "true", "yes"}
     use_ssl = os.getenv("SMTP_USE_SSL", "false").lower() in {"1", "true", "yes"}
 
-    if use_ssl:
-        smtp: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=30)
-    else:
-        smtp = smtplib.SMTP(host, port, timeout=30)
-
     try:
-        if use_tls and not use_ssl:
-            smtp.starttls()
+        if use_ssl:
+            smtp: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=30)
+        else:
+            smtp = smtplib.SMTP(host, port, timeout=30)
+            smtp.ehlo()
+            if use_tls:
+                smtp.starttls()
+                smtp.ehlo()
         if username and password:
             smtp.login(username, password)
         smtp.send_message(message)
-    finally:
         smtp.quit()
+    except smtplib.SMTPException as exc:
+        logger.exception("[EMAIL] SMTP failed for %s via %s:%s", to_email, host, port)
+        raise RuntimeError(f"SMTP delivery failed: {exc}") from exc
 
     logger.info("[EMAIL] Sent '%s' to %s via %s:%s", subject, to_email, host, port)
 
@@ -82,17 +85,15 @@ def build_invitation_email(
     activation_url: str,
     expires_hours: int,
     clinic_name: str | None,
-    invited_by_name: str | None,
 ) -> tuple[str, str, str]:
-    from shared.invitations import role_display_name
+    from shared.invitations import normalize_invitation_role, role_display_name
 
     return render_invitation_email(
         recipient_email=recipient_email,
-        role_label=role_display_name(role),
+        role_label=role_display_name(normalize_invitation_role(role)),
         activation_url=activation_url,
         expires_hours=expires_hours,
         clinic_name=clinic_name,
-        invited_by_name=invited_by_name,
     )
 
 
@@ -103,7 +104,6 @@ def send_invitation_email(
     activation_url: str,
     expires_hours: int,
     clinic_name: str | None = None,
-    invited_by_name: str | None = None,
 ) -> None:
     subject, text_body, html_body = build_invitation_email(
         recipient_email=recipient_email,
@@ -111,7 +111,6 @@ def send_invitation_email(
         activation_url=activation_url,
         expires_hours=expires_hours,
         clinic_name=clinic_name,
-        invited_by_name=invited_by_name,
     )
     send_email(
         to_email=recipient_email,

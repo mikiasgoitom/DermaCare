@@ -175,8 +175,16 @@ export async function apiFetch<T = unknown>(
       // Response is not JSON
     }
 
+    const rawDetail = errorData.detail;
     const errorMessage =
-      errorData.detail ?? errorData.message ?? errorData.error ?? "Request failed";
+      typeof rawDetail === "string"
+        ? rawDetail
+        : typeof rawDetail === "object" && rawDetail && "error" in rawDetail
+          ? String((rawDetail as { error?: string; message?: string }).error
+              ?? (rawDetail as { message?: string }).message)
+          : typeof rawDetail === "object" && rawDetail && "message" in rawDetail
+            ? String((rawDetail as { message?: string }).message)
+            : errorData.message ?? errorData.error ?? "Request failed";
 
     throw new ApiError(errorMessage, res.status, errorData);
   }

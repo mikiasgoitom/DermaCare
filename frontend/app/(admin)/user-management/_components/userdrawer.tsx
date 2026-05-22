@@ -50,10 +50,16 @@ function AddUserDrawer({ onClose, onCreated }: { onClose: () => void; onCreated:
         onCreated();
         onClose();
       }, 900);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLoading(false);
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err && "message" in err
+            ? String((err as { message?: string }).message)
+            : "Failed to send invitation";
       console.error("Invite failed:", err);
-      // show minimal UX feedback by keeping drawer open and not setting success
+      window.alert(message);
     }
   };
 
