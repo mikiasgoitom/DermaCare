@@ -5,22 +5,21 @@ import Link from "next/link";
 import {
   getClinicAdmins,
   createSuperAdmin,
+  deactivateSuperAdmin,
+  resendSuperAdminInvite,
   type SuperAdminAdmin,
 } from "@/lib/api/superadmin";
 import { getClinics, type Clinic } from "@/lib/api/clinics";
 
-type AdminStatus = "active" | "pending_activation" | "suspended";
+type AdminStatus = "active" | "inactive" | "pending_activation" | "suspended";
 interface ClinicAdmin {
   id: string;
   name: string;
   email: string;
   phone: string;
-  profId: string;
   clinic: string;
   clinicId: string;
-  dept: string;
   status: AdminStatus;
-  mfa: boolean;
   joined: string;
   lastLogin: string;
   avatar: string;
@@ -29,6 +28,7 @@ interface ClinicAdmin {
 
 const STATUS_STYLE: Record<AdminStatus, string> = {
   active: "bg-teal-100 text-teal-700",
+  inactive: "bg-slate-100 text-slate-600",
   pending_activation: "bg-amber-100 text-amber-700",
   suspended: "bg-rose-100 text-rose-700",
 };
@@ -61,20 +61,16 @@ export default function AdminsPage() {
       try {
         const [a, c] = await Promise.all([getClinicAdmins(), getClinics()]);
         if (!mounted) return;
-        // map backend shape to UI shape
         const mapped: ClinicAdmin[] = (a || []).map((x: SuperAdminAdmin) => ({
           id: x.id,
           name: x.full_name,
           email: x.email,
           phone: x.phone || "",
-          profId: "",
           clinic: x.clinic_name || "Unassigned",
           clinicId: x.clinic_id || "",
-          dept: "",
-          status: (x.status as AdminStatus) || "active",
-          mfa: false,
+          status: (x.status as AdminStatus) || "inactive",
           joined: x.created_at || "",
-          lastLogin: "",
+          lastLogin: x.last_login_at || "",
           avatar: x.full_name
             .split(" ")
             .map((w: string) => w[0])
@@ -106,6 +102,29 @@ export default function AdminsPage() {
     return matchSearch && matchStatus;
   });
 
+  const handleDeactivate = async (admin: ClinicAdmin) => {
+    try {
+      await deactivateSuperAdmin(admin.id);
+      setAdmins((current) =>
+        current.map((item) => (item.id === admin.id ? { ...item, status: "inactive" } : item)),
+      );
+      showToast(`${admin.name} deactivated.`);
+    } catch (err: any) {
+      console.error(err);
+      showToast(err?.message || "Failed to deactivate admin");
+    }
+  };
+
+  const handleResendInvite = async (admin: ClinicAdmin) => {
+    try {
+      await resendSuperAdminInvite(admin.id);
+      showToast(`Invitation resent to ${admin.name}.`);
+    } catch (err: any) {
+      console.error(err);
+      showToast(err?.message || "Failed to resend invite");
+    }
+  };
+
   const handleInvite = async () => {
     if (!inviteForm.full_name || !inviteForm.email)
       return showToast("Please fill all required fields");
@@ -114,6 +133,7 @@ export default function AdminsPage() {
       const created = await createSuperAdmin({
         full_name: inviteForm.full_name,
         email: inviteForm.email,
+        clinic_id: inviteForm.clinic_id || undefined,
       });
       setAdmins((s) => [
         ...s,
@@ -122,12 +142,11 @@ export default function AdminsPage() {
           name: created.full_name,
           email: created.email,
           phone: created.phone || "",
-          profId: "",
-          clinic: "Platform",
-          clinicId: "",
-          dept: "",
+          clinic:
+            clinics.find((clinic) => clinic.id === inviteForm.clinic_id)?.name ||
+            (inviteForm.clinic_id ? "Assigned Clinic" : "Platform"),
+          clinicId: inviteForm.clinic_id,
           status: (created.status as AdminStatus) || "pending_activation",
-          mfa: false,
           joined: created.created_at || "",
           lastLogin: "",
           avatar: created.full_name
@@ -242,13 +261,10 @@ export default function AdminsPage() {
               </div>
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest">
-                  Pending
+                  Inactive
                 </p>
                 <p className="text-2xl font-bold text-slate-800">
-                  {
-                    admins.filter((a) => a.status === "pending_activation")
-                      .length
-                  }
+                  {admins.filter((a) => a.status === "inactive").length}
                 </p>
               </div>
             </div>
@@ -265,10 +281,10 @@ export default function AdminsPage() {
               </div>
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest">
-                  No MFA
+                  Pending
                 </p>
                 <p className="text-2xl font-bold text-slate-800">
-                  {admins.filter((a) => !a.mfa).length}
+                  {admins.filter((a) => a.status === "pending_activation").length}
                 </p>
               </div>
             </div>
@@ -334,11 +350,10 @@ export default function AdminsPage() {
                 >
                   {[
                     "Admin",
-                    "Professional ID",
+                    "Phone",
                     "Clinic",
-                    "Department",
-                    "MFA",
                     "Status",
+                    "Joined",
                     "Last Login",
                     "Actions",
                   ].map((h) => (
@@ -373,43 +388,17 @@ export default function AdminsPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-50 px-2 py-1 rounded-md border border-slate-100">
-                        {a.profId}
-                      </span>
+                      <p className="text-xs text-slate-600">
+                        {a.phone || "-"}
+                      </p>
                     </td>
                     <td className="px-5 py-4">
                       <Link
-                        href={`/clinics/${a.clinicId}`}
+                        href={a.clinicId ? `/super-admin/clinics/${a.clinicId}` : "#"}
                         className="text-xs font-semibold text-violet-600 hover:underline"
                       >
                         {a.clinic}
                       </Link>
-                    </td>
-                    <td className="px-5 py-4 text-xs text-slate-500">
-                      {a.dept}
-                    </td>
-                    <td className="px-5 py-4">
-                      {a.mfa ? (
-                        <span className="flex items-center gap-1 text-teal-600 text-[10px] font-bold">
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth={2.5}
-                            className="w-3 h-3"
-                          >
-                            <polyline
-                              points="20 6 9 17 4 12"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          Enabled
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold text-rose-500">
-                          ⚠ Disabled
-                        </span>
-                      )}
                     </td>
                     <td className="px-5 py-4">
                       <span
@@ -421,32 +410,33 @@ export default function AdminsPage() {
                       </span>
                     </td>
                     <td className="px-5 py-4 text-xs text-slate-400">
-                      {a.lastLogin}
+                      {a.joined || "-"}
+                    </td>
+                    <td className="px-5 py-4 text-xs text-slate-400">
+                      {a.lastLogin || "-"}
                     </td>
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1.5">
                         <Link
                           href={`/admins/${a.id}`}
                           className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-violet-200 text-violet-600 hover:bg-violet-50 transition-colors"
                         >
                           View
                         </Link>
-                        {a.status === "pending_activation" && (
+                        {a.status === "active" && (
                           <button
-                            onClick={() =>
-                              showToast(`Invitation resent to ${a.name}.`)
-                            }
+                            onClick={() => handleDeactivate(a)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 text-rose-500 hover:bg-rose-50 transition-colors"
+                          >
+                            Deactivate
+                          </button>
+                        )}
+                        {(a.status === "inactive" || a.status === "pending_activation") && (
+                          <button
+                            onClick={() => handleResendInvite(a)}
                             className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-amber-200 text-amber-600 hover:bg-amber-50 transition-colors"
                           >
                             Resend
-                          </button>
-                        )}
-                        {a.status === "active" && (
-                          <button
-                            onClick={() => showToast(`${a.name} suspended.`)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 text-rose-500 hover:bg-rose-50 transition-colors"
-                          >
-                            Suspend
                           </button>
                         )}
                       </div>
@@ -556,7 +546,7 @@ export default function AdminsPage() {
                 >
                   <span className="font-bold text-violet-700">Note:</span> The
                   admin will receive an invitation email with a 72-hour
-                  activation link. MFA enrollment is required on first login.
+                  activation link.
                 </div>
               </div>
               <div className="px-7 pb-6 space-y-2.5">
