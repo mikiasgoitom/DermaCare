@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { setPassword } from "@/lib/api/auth";
 import { Smartphone, Lock,EyeIcon,EyeOffIcon ,Shield,Check} from 'lucide-react';
+import { toast } from "sonner";
 
 type Step = "password" | "mfa" | "done";
 
@@ -118,7 +119,7 @@ export default function ActivationPage() {
     } catch (err: any) {
       console.error(err);
       setLoading(false);
-      alert(err?.message || "Failed to activate account");
+      toast.error(err?.message || "Failed to activate account");
     }
   };
 

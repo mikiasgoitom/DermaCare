@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { setupMFA, verifyMFA, getMe, changePassword } from "@/lib/api/auth";
+import { toast } from "sonner";
 
 function Toggle({ value, onChange }: { value: boolean; onChange: () => void }) {
   return (
@@ -58,9 +59,9 @@ export default function SecurityPage() {
       setTwoFA(true);
       setQrUrl(null);
       setMfaCode("");
-      alert("MFA enabled successfully");
+      toast.success("MFA enabled successfully");
     } catch (err: any) {
-      alert(err?.message || "MFA verification failed");
+      toast.error(err?.message || "MFA verification failed");
     }
   };
 

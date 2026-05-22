@@ -103,6 +103,11 @@ async function buildSessionResponse(payload: AuthTokensPayload): Promise<TokenRe
   setTokens(payload.access_token, payload.refresh_token);
   const user = await getMe();
 
+  // Prefer explicit values from the login payload, but if missing fall back to
+  // the `/auth/me` response. Also prefer `clinic_membership` role when available.
+  const resolvedRole = payload.role ?? user.role ?? user.clinic_membership?.role ?? user.roles?.[0]?.role ?? undefined;
+  const resolvedClinicId = payload.clinic_id ?? user.clinic_id ?? user.clinic_membership?.clinic_id ?? user.roles?.[0]?.clinic_id ?? undefined;
+
   return {
     access_token: payload.access_token,
     refresh_token: payload.refresh_token,
@@ -111,15 +116,13 @@ async function buildSessionResponse(payload: AuthTokensPayload): Promise<TokenRe
       user_id: user.user_id,
       email: user.email,
       full_name: user.full_name,
-      role: user.role ?? payload.role,
-      clinic_id:
-        user.clinic_id ?? user.clinic_membership?.clinic_id ?? user.roles?.[0]?.clinic_id,
+      role: resolvedRole,
+      clinic_id: resolvedClinicId,
       roles: user.roles,
       clinic_membership: user.clinic_membership,
     },
-    role: payload.role ?? user.role ?? undefined,
-    clinic_id:
-      payload.clinic_id ?? user.clinic_id ?? user.clinic_membership?.clinic_id ?? user.roles?.[0]?.clinic_id,
+    role: resolvedRole,
+    clinic_id: resolvedClinicId,
     onboarding_state: payload.onboarding_state,
   };
 }
