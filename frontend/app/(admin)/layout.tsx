@@ -36,7 +36,7 @@ function getStoredRole(): string | null {
 function dashboardByRole(role: string | null | undefined): string {
   if (role === "super_admin") return "/superadmin-dashboard";
   if (role === "clinician") return "/dashboard";
-  if (role === "clinical_admin" || role === "administrator") return "/admin-dashboard";
+  if (role === "clinic_admin" || role === "clinical_admin" || role === "administrator") return "/admin-dashboard";
   return "/auth/login";
 }
 
@@ -60,7 +60,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
 
     const role = resolvedRole;
-    if (role !== "clinical_admin" && role !== "administrator") {
+    if (role !== "clinic_admin" && role !== "clinical_admin" && role !== "administrator") {
       router.replace(dashboardByRole(role));
     }
   }, [isLoading, isAuthenticated, resolvedRole, router]);
@@ -73,7 +73,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!isAuthenticated || (resolvedRole !== "clinical_admin" && resolvedRole !== "administrator")) {
+  if (!isAuthenticated || (resolvedRole !== "clinic_admin" && resolvedRole !== "clinical_admin" && resolvedRole !== "administrator")) {
     return null;
   }
 

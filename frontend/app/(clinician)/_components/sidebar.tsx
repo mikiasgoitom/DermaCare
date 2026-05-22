@@ -96,6 +96,10 @@ export default function Sidebar() {
           <button
             key={id}
             title={collapsed ? label : undefined}
+            onClick={() => {
+              if (id === "signout") return handleSignOut();
+              if (id === "support") return router.push("/support");
+            }}
             className={`w-full flex items-center gap-3 rounded-lg transition-colors text-[#0f2744] hover:text-blue-700 hover:bg-blue-50 ${
               collapsed ? "py-2.5 px-0 justify-center" : "py-[9px] px-3 justify-start"
             }`}
