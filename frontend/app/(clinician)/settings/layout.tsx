@@ -12,20 +12,20 @@ import {
 const SETTINGS_TABS = [
   { label: "Profile",     icon: User,        href: "/settings/profile" },
   { label: "Security",    icon: IconShield,  href: "/settings/security" },
-  {
-    label: "Preferences",
-    icon: () => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="w-4 h-4">
-        <line x1="8"  y1="6"  x2="21" y2="6"  strokeLinecap="round" />
-        <line x1="8"  y1="12" x2="21" y2="12" strokeLinecap="round" />
-        <line x1="8"  y1="18" x2="21" y2="18" strokeLinecap="round" />
-        <line x1="3"  y1="6"  x2="3.01" y2="6"  strokeLinecap="round" strokeWidth={2.5} />
-        <line x1="3"  y1="12" x2="3.01" y2="12" strokeLinecap="round" strokeWidth={2.5} />
-        <line x1="3"  y1="18" x2="3.01" y2="18" strokeLinecap="round" strokeWidth={2.5} />
-      </svg>
-    ),
-    href: "/settings/preferences",
-  },
+  // {
+  //   label: "Preferences",
+  //   icon: () => (
+  //     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="w-4 h-4">
+  //       <line x1="8"  y1="6"  x2="21" y2="6"  strokeLinecap="round" />
+  //       <line x1="8"  y1="12" x2="21" y2="12" strokeLinecap="round" />
+  //       <line x1="8"  y1="18" x2="21" y2="18" strokeLinecap="round" />
+  //       <line x1="3"  y1="6"  x2="3.01" y2="6"  strokeLinecap="round" strokeWidth={2.5} />
+  //       <line x1="3"  y1="12" x2="3.01" y2="12" strokeLinecap="round" strokeWidth={2.5} />
+  //       <line x1="3"  y1="18" x2="3.01" y2="18" strokeLinecap="round" strokeWidth={2.5} />
+  //     </svg>
+  //   ),
+  //   href: "/settings/preferences",
+  // },
   {
     label: "About",
     icon: () => (

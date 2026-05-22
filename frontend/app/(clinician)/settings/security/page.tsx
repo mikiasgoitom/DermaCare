@@ -111,58 +111,7 @@ export default function SecurityPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl p-5 shadow-sm space-y-4">
-        <p className="text-sm font-bold text-[#0f2744]">Security Preferences</p>
-        {[
-          { label: "Two-Factor Authentication", desc: "Require a verification code on login", value: twoFA,        set: setTwoFA },
-          { label: "Session Alerts",            desc: "Notify me of new sign-ins via email",  value: sessionAlert, set: setSessionAlert },
-        ].map(({ label, desc, value, set }) => (
-          <div key={label} className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-700 font-medium">{label}</p>
-              <p className="text-xs text-gray-400">{desc}</p>
-            </div>
-            <Toggle value={value} onChange={() => set(!value)} />
-          </div>
-        ))}
-        {/* MFA setup area */}
-        <div className="pt-3 border-t border-gray-100">
-          {!qrUrl ? (
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm text-gray-700 font-medium">Set up MFA</p>
-                <p className="text-xs text-gray-400">Set up Time-based One-Time Password (TOTP) using an authenticator app</p>
-              </div>
-              <button onClick={handleSetup} className="bg-blue-900 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-lg">
-                Setup MFA
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm font-medium text-gray-700">Scan the QR with your authenticator app, then enter the 6-digit code below.</p>
-              <div className="flex flex-wrap items-center gap-4">
-                <img src={qrUrl} alt="MFA QR code" className="w-44 h-44 rounded-lg border border-gray-200 bg-white p-2" />
-                <div className="space-y-2">
-                  <input
-                    value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value)}
-                    placeholder="123456"
-                    className="px-3 py-2 border rounded w-36"
-                  />
-                  <div className="flex items-center gap-2">
-                    <button onClick={handleVerify} className="bg-teal-500 hover:bg-teal-600 text-white px-3 py-2 rounded">
-                      Verify & Enable
-                    </button>
-                    <button onClick={() => setQrUrl(null)} className="text-sm text-gray-500 underline">
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      
     </div>
   );
 }
