@@ -23,7 +23,7 @@ function getStoredRole(): string | null {
 function dashboardByRole(role: string | null | undefined): string {
   if (role === "super_admin") return "/superadmin-dashboard";
   if (role === "clinician") return "/dashboard";
-  if (role === "clinical_admin" || role === "administrator") return "/admin-dashboard";
+  if (role === "clinic_admin" || role === "clinical_admin" || role === "administrator") return "/admin-dashboard";
   return "/auth/login";
 }
 

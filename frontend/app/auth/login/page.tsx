@@ -13,8 +13,8 @@ function getDashboardRoute(role?: string | null) {
   switch (role) {
     case "super_admin":
       return "/superadmin-dashboard";
-    case "clinical_admin":
     case "clinic_admin":
+    case "clinical_admin":
     case "administrator":
       return "/admin-dashboard";
     case "clinician":
