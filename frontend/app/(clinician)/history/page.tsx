@@ -77,15 +77,26 @@ export default function HistoryPage() {
   }, []);
 
   // Handle delete
+  const [deleteCandidate, setDeleteCandidate] = useState<string | null>(null);
+
   const handleDelete = useCallback(async (id: string) => {
-    if (!confirm("Are you sure you want to delete this analysis?")) return;
+    // show confirmation modal
+    setDeleteCandidate(id);
+  }, []);
+
+  const confirmDelete = useCallback(async () => {
+    if (!deleteCandidate) return;
     try {
-      await deleteAnalysis(id);
-      setAnalyses((prev) => prev.filter((a) => a.id !== id));
+      await deleteAnalysis(deleteCandidate);
+      setAnalyses((prev) => prev.filter((a) => a.id !== deleteCandidate));
+      setDeleteCandidate(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete analysis");
+      setDeleteCandidate(null);
     }
-  }, []);
+  }, [deleteCandidate]);
+
+  const cancelDelete = useCallback(() => setDeleteCandidate(null), []);
 
   const filtered = useMemo(() => {
     return analyses.filter((r) => {
@@ -265,6 +276,23 @@ export default function HistoryPage() {
                   {p}
                 </button>
               ))}
+                {deleteCandidate && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-6">
+                      <div className="fixed inset-0 z-50 flex items-center justify-center">
+                        <div className="absolute inset-0 bg-black/30" onClick={cancelDelete} />
+                        <div className="relative bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl modal-in">
+                          <h3 className="text-lg font-bold text-slate-800">Confirm delete</h3>
+                          <p className="text-sm text-slate-500 mt-2">Are you sure you want to delete this analysis? This action cannot be undone.</p>
+                          <div className="mt-4 flex justify-end gap-2">
+                            <button onClick={cancelDelete} className="px-4 py-2 rounded-lg border">Cancel</button>
+                            <button onClick={() => void confirmDelete()} className="px-4 py-2 rounded-lg bg-rose-600 text-white">Delete</button>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
               <span className="w-8 h-8 flex items-center justify-center text-gray-400 text-xs">…</span>
               <button
                 onClick={() => setCurrentPage(5)}
