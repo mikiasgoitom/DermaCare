@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, text
 from shared.db import get_db
@@ -14,9 +14,10 @@ import uuid
 import os
 import pyotp
 from datetime import datetime, timezone, timedelta
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from shared.role_constants import CLINIC_SCOPED_ROLES, ROLE_SUPER_ADMIN
+from shared.invitations import INVITE_EXPIRE_HOURS, role_display_name
 
 AUTH_RESPONSE_EXAMPLE = {
     "success": True,
@@ -74,10 +75,21 @@ class RefreshBody(BaseModel):
 class SetPasswordBody(BaseModel):
     token: str
     password: str
+    password_confirm: str
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.password != self.password_confirm:
+            raise ValueError("Passwords do not match")
+        return self
 
     model_config = {
         "json_schema_extra": {
-            "example": {"token": "invite-token", "password": "ChangeMe123!"}
+            "example": {
+                "token": "invite-token",
+                "password": "ChangeMe123!",
+                "password_confirm": "ChangeMe123!",
+            }
         }
     }
 
@@ -485,8 +497,65 @@ async def me(
     }
 
 
+@router.get("/auth/invitations/validate")
+async def validate_invitation(
+    token: str = Query(..., min_length=1),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Invitation).where(Invitation.token == token))
+    invitation = result.scalar_one_or_none()
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invalid invitation token")
+
+    now = datetime.now(timezone.utc)
+    expired = invitation.expires_at < now
+    accepted = invitation.accepted_at is not None
+
+    clinic_name = None
+    invited_by_name = None
+    if invitation.clinic_id:
+        clinic_row = await db.execute(
+            text(
+                "SELECT clinic_name, display_name FROM clinics WHERE id = :id"
+            ),
+            {"id": str(invitation.clinic_id)},
+        )
+        clinic = clinic_row.mappings().first()
+        if clinic:
+            clinic_name = clinic["display_name"] or clinic["clinic_name"]
+
+    if invitation.invited_by:
+        inviter_row = await db.execute(
+            text("SELECT full_name FROM users WHERE id = :id"),
+            {"id": str(invitation.invited_by)},
+        )
+        inviter = inviter_row.mappings().first()
+        if inviter:
+            invited_by_name = inviter["full_name"]
+
+    valid = not expired and not accepted
+    return {
+        "success": True,
+        "data": {
+            "valid": valid,
+            "email": invitation.email,
+            "role": invitation.role,
+            "role_label": role_display_name(invitation.role),
+            "clinic_name": clinic_name,
+            "invited_by_name": invited_by_name,
+            "expires_at": invitation.expires_at.isoformat(),
+            "accepted": accepted,
+            "expired": expired,
+            "expires_in_hours": INVITE_EXPIRE_HOURS,
+        },
+    }
+
+
 @router.post("/auth/set-password")
 async def set_password(body: SetPasswordBody, db: AsyncSession = Depends(get_db)):
+    if body.password != body.password_confirm:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
+
     # Validate invitation token
     result = await db.execute(
         select(Invitation).where(Invitation.token == body.token)

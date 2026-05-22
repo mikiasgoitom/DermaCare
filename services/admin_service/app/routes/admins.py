@@ -4,7 +4,9 @@ from sqlalchemy import text
 from shared.db import get_db
 from shared.auth import require_role
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
+from app.tasks import queue_invite_email
+from shared.invitations import invite_expires_at
 from pydantic import BaseModel
 from typing import Optional
 
@@ -255,12 +257,13 @@ async def create_admin(
         ),
         {
             "id": invitation_id, "email": body.email, "token": token,
-            "expires": now + timedelta(days=7),
+            "expires": invite_expires_at(now),
             "invited_by": current_user.get("user_id"), "now": now,
         },
     )
 
     await db.commit()
+    queue_invite_email(invitation_id)
 
     return {
         "success": True,
@@ -331,10 +334,11 @@ async def resend_invite(
         ),
         {
             "id": invitation_id, "email": user["email"], "token": token,
-            "expires": now + timedelta(days=7),
+            "expires": invite_expires_at(now),
             "invited_by": current_user.get("user_id"), "now": now,
         },
     )
     await db.commit()
+    queue_invite_email(invitation_id)
 
     return {"success": True, "data": {"message": "Invitation resent", "token": token}}

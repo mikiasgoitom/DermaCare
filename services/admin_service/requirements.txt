@@ -2,6 +2,7 @@ fastapi
 uvicorn[standard]
 sqlalchemy[asyncio]
 asyncpg
+psycopg2-binary
 alembic
 pydantic-settings
 httpx
@@ -9,4 +10,3 @@ python-multipart
 celery
 redis
 PyJWT
-psycopg2-binary

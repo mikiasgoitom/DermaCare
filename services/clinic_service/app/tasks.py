@@ -1,17 +1,25 @@
 import os
+
 from celery import Celery
+
+from shared.invite_delivery import deliver_invitation_email
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 celery = Celery("clinic_service", broker=REDIS_URL)
 
 
 @celery.task
-def send_invite_email(invitation_id: str, clinic_id: str):
-    """Send clinic invite email — prints to stdout for development."""
-    print(f"[EMAIL] Clinic invite {invitation_id} for clinic {clinic_id}")
+def send_invite_email(invitation_id: str, clinic_id: str | None = None):
+    """Send clinic invite email (async worker). clinic_id is kept for API compatibility."""
+    deliver_invitation_email(invitation_id)
 
 
 @celery.task
 def send_access_request_notification(request_id: str):
     """Send access request notification — prints to stdout for development."""
     print(f"[EMAIL] Access request notification for {request_id}")
+
+
+def queue_invite_email(invitation_id: str, clinic_id: str | None = None) -> None:
+    """Deliver invite email synchronously after the DB transaction commits."""
+    deliver_invitation_email(invitation_id)

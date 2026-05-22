@@ -8,14 +8,13 @@ from app.models import (
     Clinic, ClinicMember, ClinicSettings, AccessRequest,
     MemberRole, MemberStatus, InviteState, AccessRequestStatus,
 )
-from app.tasks import send_invite_email
+from app.tasks import queue_invite_email
+from shared.invitations import invite_expires_at
 import uuid
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from pydantic import BaseModel
-from typing import Optional, Any, cast
-
-send_invite_task: Any = cast(Any, send_invite_email)
+from typing import Optional
 
 CLINIC_ADMIN_RESPONSE_EXAMPLE = {
     "success": True,
@@ -452,14 +451,14 @@ async def create_member(
             "email": body.email,
             "clinic_id": clinic_id,
             "token": token,
-            "expires_at": now + timedelta(days=7),
+            "expires_at": invite_expires_at(now),
             "invited_by": current_user.get("user_id"),
             "now": now,
         },
     )
 
     await db.commit()
-    send_invite_task.delay(invitation_id, str(clinic_id))
+    queue_invite_email(invitation_id, str(clinic_id))
 
     return {
         "success": True,
@@ -640,13 +639,13 @@ async def resend_invite(
             "role": role_name,
             "clinic_id": str(clinic_id),
             "token": token,
-            "expires_at": now + timedelta(days=7),
+            "expires_at": invite_expires_at(now),
             "invited_by": current_user.get("user_id"),
             "now": now,
         },
     )
     await db.commit()
-    send_invite_task.delay(invitation_id, str(clinic_id))
+    queue_invite_email(invitation_id, str(clinic_id))
 
     return {"success": True, "data": {"message": "Invitation resent"}}
 
@@ -743,13 +742,13 @@ async def approve_access_request(
             "role": req.role_requested,
             "clinic_id": str(clinic_id),
             "token": token,
-            "expires_at": now + timedelta(days=7),
+            "expires_at": invite_expires_at(now),
             "invited_by": current_user.get("user_id"),
             "now": now,
         },
     )
     await db.commit()
-    send_invite_task.delay(invitation_id, str(clinic_id))
+    queue_invite_email(invitation_id, str(clinic_id))
 
     return {"success": True, "data": {"message": "Access request approved"}}
 

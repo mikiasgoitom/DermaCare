@@ -1,5 +1,8 @@
 import os
+
 from celery import Celery
+
+from shared.invite_delivery import deliver_invitation_email
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 celery = Celery("auth_service", broker=REDIS_URL)
@@ -19,5 +22,5 @@ def send_welcome_email(user_id: str):
 
 @celery.task
 def send_invite_email(invitation_id: str):
-    """Send invitation email — prints to stdout for development."""
-    print(f"[EMAIL] Invite email for invitation {invitation_id}")
+    """Send invitation activation email (async worker)."""
+    deliver_invitation_email(invitation_id)

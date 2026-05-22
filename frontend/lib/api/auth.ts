@@ -219,14 +219,36 @@ export const getClinicianDashboardSummary = (): Promise<{
  */
 export const verifyToken = (): Promise<UserProfile> => getMe();
 
+export interface InvitationValidation {
+  valid: boolean;
+  email: string;
+  role: string;
+  role_label: string;
+  clinic_name?: string | null;
+  invited_by_name?: string | null;
+  expires_at: string;
+  accepted: boolean;
+  expired: boolean;
+  expires_in_hours: number;
+}
+
+/**
+ * Validate an invitation activation token before showing the set-password form.
+ */
+export const validateInvitation = (token: string): Promise<InvitationValidation> =>
+  apiFetch<InvitationValidation>(
+    `/auth/invitations/validate?token=${encodeURIComponent(token)}`
+  );
+
 /**
  * Set password with activation token (for invited users)
- * @param data - Token and new password
+ * @param data - Token, password, and confirmation
  * @returns Success response
  */
 export const setPassword = (data: {
   token: string;
   password: string;
+  password_confirm: string;
 }): Promise<SuccessResponse> =>
   apiFetch("/auth/set-password", {
     method: "POST",

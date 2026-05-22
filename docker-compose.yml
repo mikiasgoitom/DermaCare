@@ -232,6 +232,25 @@ services:
         condition: service_started
     <<: *restart-policy
 
+  auth-worker:
+    build:
+      context: .
+      dockerfile: services/auth_service/Dockerfile
+    env_file: .env
+    command: celery -A app.tasks worker --loglevel=info
+    volumes:
+      - ./shared:/app/shared
+      - ./services/auth_service/app:/app/app
+      - ./services:/app/services
+    networks:
+      - dermacare_net
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    <<: *restart-policy
+
   flower:
     image: mher/flower
     ports:
