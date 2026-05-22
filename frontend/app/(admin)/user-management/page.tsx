@@ -8,6 +8,8 @@ import {
   updateClinicMember,
   suspendClinicMember,
   type ClinicMember,
+  resendClinicMemberInvite,
+  reactivateClinicMember,
 } from "../../../lib/api/admin";
 
 type UIClinician = {
@@ -24,10 +26,12 @@ type UIClinician = {
 // clinicians will be loaded from the API
 
 const ROLE_COLORS: Record<string, string> = {
-  "DERMATOLOGIST": "bg-blue-100 text-blue-700",
-  "LAB TECH":      "bg-amber-100 text-amber-700",
-  "ADMIN":         "bg-slate-100 text-slate-600",
-  "PATHOLOGIST":   "bg-violet-100 text-violet-700",
+  CLINICIAN: "bg-emerald-100 text-emerald-700",
+  STAFF: "bg-slate-100 text-slate-600",
+  CLINIC_ADMIN: "bg-indigo-100 text-indigo-700",
+  DERMATOLOGIST: "bg-blue-100 text-blue-700",
+  "LAB TECH": "bg-amber-100 text-amber-700",
+  PATHOLOGIST: "bg-violet-100 text-violet-700",
 };
 
 
@@ -51,9 +55,12 @@ function UserManagementPage() {
         name: c.full_name,
         email: c.email,
         role: (c.role || "").toUpperCase(),
+        department: c.department ?? "",
+        invite_state: c.invite_state ?? "",
+        created_at: c.created_at ?? "",
         avatar: (c.full_name || c.email || "").split(" ").map((p: string) => p[0]).join("").slice(0,2).toUpperCase(),
         avatarBg: "#0d7070",
-        status: c.status === "active" ? "Active" : c.status === "inactive" ? "Suspended" : c.status,
+        status: c.status === "active" ? "Active" : c.status === "inactive" ? "Inactive" : c.status === "suspended" ? "Suspended" : c.status,
       }));
       setClinicians(mapped);
     } catch (err: any) {
@@ -85,15 +92,24 @@ function UserManagementPage() {
     setTimeout(() => setToast(""), 3000);
   };
 
-  const handleEdit = async (id: string) => {
-    const newRole = window.prompt("Enter new role (e.g. DERMATOLOGIST):");
-    if (!newRole) return;
+  const handleReactivate = async (id: string) => {
     try {
-      await updateClinicMember(id, { role: newRole });
-      setToast("User updated.");
+      await reactivateClinicMember(id);
+      setToast("User reactivated.");
       fetchClinicians();
     } catch (err: any) {
-      setToast(err?.message || "Failed to update user");
+      setToast(err?.message || "Failed to reactivate user");
+    }
+    setTimeout(() => setToast(""), 3000);
+  };
+
+  const handleResend = async (id: string) => {
+    try {
+      await resendClinicMemberInvite(id);
+      setToast("Invite resent.");
+      fetchClinicians();
+    } catch (err: any) {
+      setToast(err?.message || "Failed to resend invite");
     }
     setTimeout(() => setToast(""), 3000);
   };
@@ -208,14 +224,14 @@ function UserManagementPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100" style={{ background: "#fafbfc" }}>
-                  {["Clinician", "Credentials", "Role", "Status", "Actions"].map(h => (
+                  {["Clinician", "Credentials", "Role", "Department", "Status", "invite state" , "created at" , "actions"].map(h => (
                     <th key={h} className="px-6 py-3.5 text-left text-[10px] uppercase tracking-widest text-slate-400 font-semibold">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {filtered.map(c => (
-                  <tr key={c.username} className="row-hover transition-colors cursor-pointer group">
+                  <tr key={c.username} className="row-hover transition-colors cursor-pointer">
                     {/* Clinician */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -236,21 +252,31 @@ function UserManagementPage() {
                         {c.role}
                       </span>
                     </td>
+                    {/* Department */}
+                    <td className="px-6 py-4 text-sm text-slate-600">{c.department}</td>
                     {/* Status */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5">
-                        <div className="w-1.5 h-1.5 rounded-full" style={{ background: c.status === "Active" ? "#00c4a8" : "#f59e0b" }} />
+                        <div className="w-2 h-2 rounded-full" style={{ background: c.status === "Active" ? "#00c4a8" : c.status === "Inactive" ? "#f59e0b" : "#ef4444" }} />
                         <span className="text-xs text-slate-500">{c.status}</span>
                       </div>
                     </td>
+                    {/* Invite */}
+                    <td className="px-6 py-4 text-sm text-slate-600">{(c.invite_state || "").toUpperCase()}</td>
+                    {/* Created */}
+                    <td className="px-6 py-4 text-sm text-slate-500">{new Date(c.created_at).toLocaleString()}</td>
                     {/* Actions */}
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => handleEdit(c.id)} className="px-3 py-1 text-[11px] font-semibold rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors">Edit</button>
-                        <button onClick={() => handleSuspend(c.id)} className="px-3 py-1 text-[11px] font-semibold rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 transition-colors">Suspend</button>
-                        <button className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 transition-colors">
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
+                      <div className="flex items-center gap-2">
+                        {c.status === "Active" && (
+                          <button onClick={() => handleSuspend(c.id)} className="px-3 py-1 text-[11px] font-semibold rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors">Suspend</button>
+                        )}
+                        {(c.status === "Inactive" || c.status === "Suspended") && (
+                          <button onClick={() => handleReactivate(c.id)} className="px-3 py-1 text-[11px] font-semibold rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 transition-colors">Reactivate</button>
+                        )}
+                        {c.invite_state && c.invite_state.toLowerCase() === "pending" && (
+                          <button onClick={() => handleResend(c.id)} className="px-3 py-1 text-[11px] font-semibold rounded-lg border border-sky-200 text-sky-700 hover:bg-sky-50 transition-colors">Resend Invite</button>
+                        )}
                       </div>
                     </td>
                   </tr>
