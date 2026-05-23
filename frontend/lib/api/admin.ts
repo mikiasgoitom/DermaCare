@@ -91,6 +91,42 @@ export interface SystemReport {
   total_users: number;
 }
 
+export interface PlatformIntelligenceReport {
+  summary: {
+    platform_analyses: number;
+    active_clinics: number;
+    total_clinics: number;
+    avg_confidence: number;
+    iqa_rejection_rate: number;
+    flagged_cases: number;
+    new_users_30d: number;
+  };
+  clinic_performance: Array<{
+    id: string;
+    name: string;
+    plan: string;
+    analyses: number;
+    avg_confidence: number;
+    iqa_reject_rate: number;
+    flagged_cases: number;
+    trend: "up" | "down" | "stable";
+  }>;
+  top_conditions: Array<{
+    label: string;
+    pct: number;
+    color: string;
+  }>;
+  model_health: {
+    version: string;
+    status: string;
+    map_score: number;
+    precision: number;
+    recall: number;
+    f1_score: number;
+    deployed_to_active_tenants: number;
+  };
+}
+
 export interface PlatformSettings extends Record<string, unknown> {}
 export interface SecuritySettings extends Record<string, unknown> {}
 export interface ModelSettings extends Record<string, unknown> {}
@@ -226,6 +262,8 @@ export const resendAdminInvite = (id: string): Promise<CreatedResponse> =>
 
 export const getSystemReport = (): Promise<SystemReport> => apiFetch("/super-admin/reports/system");
 export const getFairnessReport = (): Promise<Record<string, number>> => apiFetch("/super-admin/reports/fairness");
+export const getPlatformIntelligenceReport = (): Promise<PlatformIntelligenceReport> =>
+  apiFetch("/super-admin/reports/platform-intelligence");
 export const getActivityLog = (params?: { page?: number; limit?: number }): Promise<Array<Record<string, unknown>>> => {
   const query = new URLSearchParams();
   if (params?.page !== undefined) query.set("page", String(params.page));

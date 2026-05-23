@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  getPlatformIntelligenceReport,
+  type PlatformIntelligenceReport,
+} from "@/lib/api/admin";
 
 // ── Stat cards ────────────────────────────────────────────────────────────────
 const STATS = [
@@ -172,17 +176,127 @@ export default function SuperAdminReportsPage() {
   const [period, setPeriod]     = useState<"weekly" | "monthly">("monthly");
   const [exporting, setExporting] = useState(false);
   const [sortBy, setSortBy]     = useState<"analyses" | "confidence" | "iqa">("analyses");
+  const [report, setReport] = useState<PlatformIntelligenceReport | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadReport = async () => {
+      try {
+        const data = await getPlatformIntelligenceReport();
+        if (!mounted) return;
+        setReport(data);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    void loadReport();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleExport = () => {
     setExporting(true);
     setTimeout(() => setExporting(false), 2000);
   };
 
-  const sorted = [...CLINIC_PERF].sort((a, b) => {
+  const statsCards = report
+    ? [
+        {
+          label: "Platform Analyses",
+          value: report.summary.platform_analyses.toLocaleString(),
+          delta: "Live data",
+          positive: true,
+          color: "#7c3aed",
+          bg: "#f5f3ff",
+          icon: "🔬",
+        },
+        {
+          label: "Active Clinics",
+          value: `${report.summary.active_clinics} / ${report.summary.total_clinics}`,
+          delta: "Live data",
+          positive: report.summary.active_clinics === report.summary.total_clinics,
+          color: "#d97706",
+          bg: "#fffbeb",
+          icon: "🏥",
+        },
+        {
+          label: "Avg Confidence",
+          value: `${report.summary.avg_confidence}%`,
+          delta: "Live data",
+          positive: true,
+          color: "#0d9488",
+          bg: "#f0fdf9",
+          icon: "✅",
+        },
+        {
+          label: "IQA Rejection Rate",
+          value: `${report.summary.iqa_rejection_rate}%`,
+          delta: "Live data",
+          positive: true,
+          color: "#059669",
+          bg: "#ecfdf5",
+          icon: "📋",
+        },
+        {
+          label: "Flagged Cases",
+          value: String(report.summary.flagged_cases),
+          delta: "Live data",
+          positive: false,
+          color: "#ef4444",
+          bg: "#fff1f2",
+          icon: "🚩",
+        },
+        {
+          label: "New Users (30d)",
+          value: `+${report.summary.new_users_30d}`,
+          delta: "Live data",
+          positive: true,
+          color: "#0d2444",
+          bg: "#f0f4ff",
+          icon: "👤",
+        },
+      ]
+    : STATS;
+
+  const clinicRows = report
+    ? report.clinic_performance.map((row) => ({
+        name: row.name,
+        analyses: row.analyses,
+        confidence: row.avg_confidence,
+        iqa: row.iqa_reject_rate,
+        flagged: row.flagged_cases,
+        plan: row.plan,
+        trend: row.trend,
+      }))
+    : CLINIC_PERF;
+
+  const sorted = [...clinicRows].sort((a, b) => {
     if (sortBy === "analyses")   return b.analyses - a.analyses;
     if (sortBy === "confidence") return b.confidence - a.confidence;
     return b.iqa - a.iqa;
   });
+
+  const conditions = report?.top_conditions?.length ? report.top_conditions : CONDITIONS;
+  const modelHealth = report?.model_health;
+  const modelStatusLabel = (modelHealth?.status || "stable").toUpperCase();
+  const modelStatusColor = (modelHealth?.status || "stable").toLowerCase() === "stable" ? "#0d9488" : "#d97706";
+  const modelHealthMetrics: Array<[string, string, string]> = modelHealth
+    ? [
+        ["MAP Score", String(modelHealth.map_score), "#7c3aed"],
+        ["Precision", `${modelHealth.precision}%`, "#0d9488"],
+        ["Recall", `${modelHealth.recall}%`, "#0d2444"],
+        ["F1 Score", String(modelHealth.f1_score), "#0ea5e9"],
+      ]
+    : [
+        ["MAP Score", "0.942", "#7c3aed"],
+        ["Precision", "96.8%", "#0d9488"],
+        ["Recall", "92.1%", "#0d2444"],
+        ["F1 Score", "0.944", "#0ea5e9"],
+      ];
 
   return (
     <div className="flex min-h-screen" style={{ fontFamily: "'DM Sans', system-ui, sans-serif", background: "#f4f7fb" }}>
@@ -214,7 +328,7 @@ export default function SuperAdminReportsPage() {
 
           {/* ── Stat cards ── */}
           <div className="grid grid-cols-6 gap-4">
-            {STATS.map(({ label, value, delta, positive, color, bg, icon }, i) => (
+            {statsCards.map(({ label, value, delta, positive, color, bg, icon }, i) => (
               <div key={label}
                 className="card-lift col-span-1 bg-white rounded-xl p-4 shadow-sm border-l-4 fade-in"
                 style={{ borderLeftColor: color, animationDelay: `${i * 0.05}s` }}>
@@ -307,7 +421,7 @@ export default function SuperAdminReportsPage() {
               <h2 className="text-sm font-bold text-slate-700 uppercase tracking-widest mb-1">Top Conditions</h2>
               <p className="text-xs text-slate-400 mb-5">Platform-wide diagnosis distribution</p>
               <div className="space-y-3">
-                {CONDITIONS.map(({ label, pct, color }) => (
+                {conditions.map(({ label, pct, color }) => (
                   <div key={label}>
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-medium text-slate-600">{label}</span>
@@ -321,11 +435,11 @@ export default function SuperAdminReportsPage() {
               </div>
               {/* Stacked bar */}
               <div className="mt-5 h-3 rounded-full overflow-hidden flex">
-                {CONDITIONS.map(({ label, pct, color }) => (
+                {conditions.map(({ label, pct, color }) => (
                   <div key={label} className="h-full" style={{ width: `${pct}%`, background: color }} title={`${label}: ${pct}%`} />
                 ))}
               </div>
-              <p className="text-[10px] text-slate-400 mt-2">42,901 total analyses</p>
+              <p className="text-[10px] text-slate-400 mt-2">{(report?.summary.platform_analyses ?? 42901).toLocaleString()} total analyses</p>
             </div>
           
 
@@ -334,17 +448,14 @@ export default function SuperAdminReportsPage() {
             <div className="flex items-start justify-between mb-5">
               <div>
                 <h2 className="text-sm font-bold text-slate-700 uppercase tracking-widest">Global Model Health</h2>
-                <p className="text-xs text-slate-400 mt-0.5">v4.2.1-prod deployed to all 12 active tenants</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {(modelHealth?.version || "v4.2.1-prod")} deployed to all {(modelHealth?.deployed_to_active_tenants ?? 12)} active tenants
+                </p>
               </div>
-              <span className="text-[9px] font-bold px-2 py-1 rounded-full text-white" style={{ background: "#0d9488" }}>STABLE</span>
+              <span className="text-[9px] font-bold px-2 py-1 rounded-full text-white" style={{ background: modelStatusColor }}>{modelStatusLabel}</span>
             </div>
             <div className="grid grid-cols-4 gap-4">
-              {[
-                ["MAP Score",      "0.942",  "#7c3aed"],
-                ["Precision",      "96.8%",  "#0d9488"],
-                ["Recall",         "92.1%",  "#0d2444"],
-                ["F1 Score",       "0.944",  "#0ea5e9"],
-              ].map(([label, value, color]) => (
+              {modelHealthMetrics.map(([label, value, color]) => (
                 <div key={label as string} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-center">
                   <p className="text-[9px] uppercase tracking-widest text-slate-400 mb-2">{label}</p>
                   <p className="text-2xl font-black" style={{ fontFamily: "'Space Grotesk', sans-serif", color: color as string }}>{value}</p>
