@@ -24,6 +24,13 @@ const STAT_CARDS = [
   { label: "Avg. Confidence",   value: "94.8%",  delta: "Global model performance", positive: true, icon: "✅", borderColor: "#065f46" },
 ];
 
+const ZERO_STAT_CARDS = [
+  { label: "Total Users", value: "0", delta: "Loading live data", positive: true, icon: "👤", borderColor: "#0d2444" },
+  { label: "Total Diagnoses", value: "0", delta: "Loading live data", positive: true, icon: "🔬", borderColor: "#0d7070" },
+  { label: "IQA Rejection Rate", value: "0%", delta: "Loading live data", positive: true, icon: "📋", borderColor: "#b45309" },
+  { label: "Avg. Confidence", value: "0%", delta: "Loading live data", positive: true, icon: "✅", borderColor: "#065f46" },
+];
+
 type ActivityRow = {
   name: string;
   role: string;
@@ -140,7 +147,7 @@ export default function AdminDashboard() {
         { label: "IQA Rejection Rate", value: `${summary.iqa_fail_rate}%`, delta: "Live data", positive: true, icon: "📋", borderColor: "#b45309" },
         { label: "Avg. Confidence", value: `${summary.avg_confidence}%`, delta: "Live data", positive: true, icon: "✅", borderColor: "#065f46" },
       ]
-    : STAT_CARDS;
+    : ZERO_STAT_CARDS;
 
   const handleExport = async () => {
     try {

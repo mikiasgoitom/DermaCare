@@ -11,8 +11,8 @@ import { AdminSidebarProps } from "@/types";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard",  href: "/admin-dashboard",      icon: LayoutDashboardIcon, badge: null },
-  { id: "users",     label: "User Management", href: "/user-management", icon: Users,     badge: "3" },
-  { id: "reports",   label: "System Reports",  href: "/system-reports", icon: FileText,   badge: null },
+  { id: "users",     label: "User Management", href: "/user-management", icon: Users},
+  // { id: "reports",   label: "System Reports",  href: "/system-reports", icon: FileText,   badge: null },
   { id: "history",   label: "History",         href: "/admin-history", icon: History,   badge: null },
   { id: "settings",  label: "Settings",        href: "/admin-settings", icon: Settings,  badge: null },
 ];
