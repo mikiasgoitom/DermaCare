@@ -213,12 +213,12 @@ export default function AdminsPage() {
               className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-4 border-l-4"
               style={{ borderLeftColor: "#7c3aed" }}
             >
-              <div
+              {/* <div
                 className="w-10 h-10 rounded-full flex items-center justify-center"
                 style={{ background: "#f5f3ff", color: "#7c3aed" }}
               >
                 📊
-              </div>
+              </div> */}
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest">
                   Total
@@ -233,12 +233,12 @@ export default function AdminsPage() {
               className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-4 border-l-4"
               style={{ borderLeftColor: "#0d9488" }}
             >
-              <div
+              {/* <div
                 className="w-10 h-10 rounded-full flex items-center justify-center"
                 style={{ background: "#ecfdf5", color: "#0d9488" }}
               >
                 ✅
-              </div>
+              </div> */}
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest">
                   Active
@@ -253,12 +253,12 @@ export default function AdminsPage() {
               className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-4 border-l-4"
               style={{ borderLeftColor: "#d97706" }}
             >
-              <div
+              {/* <div
                 className="w-10 h-10 rounded-full flex items-center justify-center"
                 style={{ background: "#fffbeb", color: "#d97706" }}
               >
                 ⏳
-              </div>
+              </div> */}
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest">
                   Inactive
@@ -273,12 +273,12 @@ export default function AdminsPage() {
               className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-4 border-l-4"
               style={{ borderLeftColor: "#ef4444" }}
             >
-              <div
+              {/* <div
                 className="w-10 h-10 rounded-full flex items-center justify-center"
                 style={{ background: "#fff1f2", color: "#ef4444" }}
               >
                 🔒
-              </div>
+              </div> */}
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest">
                   Pending

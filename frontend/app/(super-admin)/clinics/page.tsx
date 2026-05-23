@@ -244,7 +244,7 @@ export default function ClinicsPage() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
             <div className="flex items-center gap-4 rounded-xl border-l-4 border-l-violet-600 bg-white p-4 shadow-sm">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-50 text-violet-600">📊</div>
+              {/* <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-50 text-violet-600">📊</div> */}
               <div>
                 <p className="text-xs uppercase tracking-widest text-slate-400">Total</p>
                 <p className="text-2xl font-bold text-slate-800">{clinics.length}</p>
@@ -252,7 +252,7 @@ export default function ClinicsPage() {
             </div>
 
             <div className="flex items-center gap-4 rounded-xl border-l-4 border-l-teal-600 bg-white p-4 shadow-sm">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-teal-600">✅</div>
+              {/* <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-teal-600">✅</div> */}
               <div>
                 <p className="text-xs uppercase tracking-widest text-slate-400">Active</p>
                 <p className="text-2xl font-bold text-slate-800">{clinics.filter((clinic) => clinic.status === "active").length}</p>
@@ -260,7 +260,7 @@ export default function ClinicsPage() {
             </div>
 
             <div className="flex items-center gap-4 rounded-xl border-l-4 border-l-amber-600 bg-white p-4 shadow-sm">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-600">⏳</div>
+              {/* <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-600">⏳</div> */}
               <div>
                 <p className="text-xs uppercase tracking-widest text-slate-400">Pending</p>
                 <p className="text-2xl font-bold text-slate-800">{clinics.filter((clinic) => clinic.status === "pending" || clinic.status === "pending_setup").length}</p>
@@ -268,7 +268,7 @@ export default function ClinicsPage() {
             </div>
 
             <div className="flex items-center gap-4 rounded-xl border-l-4 border-l-rose-500 bg-white p-4 shadow-sm">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-500">🚫</div>
+              {/* <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-500">🚫</div> */}
               <div>
                 <p className="text-xs uppercase tracking-widest text-slate-400">Suspended</p>
                 <p className="text-2xl font-bold text-slate-800">{clinics.filter((clinic) => clinic.status === "suspended").length}</p>
