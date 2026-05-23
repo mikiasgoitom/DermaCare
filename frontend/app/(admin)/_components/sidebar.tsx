@@ -87,7 +87,7 @@ export default function AdminSidebar({ active, onNav }: AdminSidebarProps) {
               )}
               <NavIcon />
               {!collapsed && (
-                <span className="text-[13px] font-medium flex-1 text-left">
+                <span className="text-[14px] font-medium flex-1 text-left leading-5">
                   {label}
                 </span>
               )}
@@ -101,29 +101,7 @@ export default function AdminSidebar({ active, onNav }: AdminSidebarProps) {
         })}
       </nav>
 
-      {/* ── System status pill ── */}
-      {!collapsed && (
-        <div className="mx-3 mb-4 rounded-xl p-3 bg-blue-50 border border-blue-100">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-[#0f274466]">
-              System
-            </span>
-            <div className="flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full animate-pulse bg-blue-600" />
-              <span className="text-[10px] font-semibold text-blue-700">Operational</span>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between">
-              <span className="text-[10px] text-[#0f274466]">Uptime</span>
-              <span className="text-[10px] font-bold text-blue-700">99.98%</span>
-            </div>
-            <div className="w-full h-1 rounded-full overflow-hidden bg-blue-100">
-              <div className="h-full rounded-full w-[99.98%] bg-blue-600" />
-            </div>
-          </div>
-        </div>
-      )}
+
 
       {/* ── Bottom links ── */}
       <div className="px-2.5 pb-5 space-y-0.5 border-t border-[#e2e8f0] pt-3">
@@ -132,7 +110,7 @@ export default function AdminSidebar({ active, onNav }: AdminSidebarProps) {
             key={id}
             onClick={() => void handleBottomAction(id)}
             title={collapsed ? label : undefined}
-            className={`w-full flex items-center gap-3 rounded-lg transition-colors text-[#0f274466] hover:text-blue-700 hover:bg-blue-50 ${
+            className={`w-full flex items-center gap-3 rounded-lg transition-colors text-black hover:text-blue-700 hover:bg-blue-50 ${
               collapsed ? "py-2.5 px-0 justify-center" : "py-2.25 px-3 justify-start"
             }`}
           >

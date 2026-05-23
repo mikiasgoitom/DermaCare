@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, Plus } from "lucide-react";
-import FairnessChart from "../_components/fairnesschart";
+import { ClipboardList, Gauge, Plus, Search, Users } from "lucide-react";
 import {
   exportClinicReport,
   getClinicActivityReport,
@@ -10,19 +9,12 @@ import {
   type DashboardSummary,
 } from "@/lib/api/admin";
 
-
-const ACTIVITY = [  { name: "Dr. Julian Vance",    role: "Chief Pathologist",  action: "New Analysis Created", context: "Patient ID: #4492-Au", time: "2 mins ago",  status: "COMPLETED",  statusStyle: "bg-teal-100 text-teal-700",  avatar: "JV", avatarBg: "#0f4c75" },
-  { name: "Sarah Chen",          role: "System Admin",       action: "Policy Update",         context: "User Access Control", time: "14 mins ago", status: "PROCESSING", statusStyle: "bg-blue-100 text-blue-700",   avatar: "SC", avatarBg: "#1a3a5c" },
-  { name: "Dr. Elena Rodriguez", role: "Dermatologist",      action: "Export Report",          context: "Monthly Clinical Audit", time: "45 mins ago", status: "COMPLETED", statusStyle: "bg-teal-100 text-teal-700", avatar: "ER", avatarBg: "#0d3d52" },
-  { name: "Dr. Kwame Asante",    role: "Senior Clinician",   action: "Model Feedback",         context: "Case DX-9821",       time: "1 hr ago",    status: "REVIEWED",   statusStyle: "bg-slate-100 text-slate-600", avatar: "KA", avatarBg: "#2d4a2d" },
-];
-
-const STAT_CARDS = [
-  { label: "Total Users",       value: "1,284", delta: "+12% vs last month",  positive: true,  icon: "👤", borderColor: "#0d2444" },
-  { label: "Total Diagnoses",   value: "42,901", delta: "+5.2k active sessions", positive: true,  icon: "🔬", borderColor: "#0d7070" },
-  { label: "IQA Rejection Rate",value: "2.4%",   delta: "-0.8% improvement",  positive: true,  icon: "📋", borderColor: "#b45309" },
-  { label: "Avg. Confidence",   value: "94.8%",  delta: "Global model performance", positive: true, icon: "✅", borderColor: "#065f46" },
-];
+const STAT_DEFINITIONS = [
+  { label: "Total Users", borderColor: "#0d2444", icon: Users },
+  { label: "Total Diagnoses", borderColor: "#0d7070", icon: ClipboardList },
+  { label: "IQA Rejection Rate", borderColor: "#b45309", icon: Gauge },
+  { label: "Avg. Confidence", borderColor: "#065f46", icon: Gauge },
+] as const;
 
 type ActivityRow = {
   name: string;
@@ -96,10 +88,9 @@ function mapActivityRow(item: unknown): ActivityRow {
 
 
 export default function AdminDashboard() {
-  const [chartView, setChartView] = useState<"weekly" | "monthly">("weekly");
   const [activitySearch, setActivitySearch] = useState("");
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [activity, setActivity] = useState<ActivityRow[]>(ACTIVITY as ActivityRow[]);
+  const [activity, setActivity] = useState<ActivityRow[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -135,12 +126,40 @@ export default function AdminDashboard() {
 
   const statsToRender = summary
     ? [
-        { label: "Total Users", value: summary.total_clinicians.toLocaleString(), delta: "Live data", positive: true, icon: "👤", borderColor: "#0d2444" },
-        { label: "Total Diagnoses", value: summary.total_cases.toLocaleString(), delta: "Live data", positive: true, icon: "🔬", borderColor: "#0d7070" },
-        { label: "IQA Rejection Rate", value: `${summary.iqa_fail_rate}%`, delta: "Live data", positive: true, icon: "📋", borderColor: "#b45309" },
-        { label: "Avg. Confidence", value: `${summary.avg_confidence}%`, delta: "Live data", positive: true, icon: "✅", borderColor: "#065f46" },
-      ]
-    : STAT_CARDS;
+      {
+        label: "Total Users",
+        value: summary.total_clinicians.toLocaleString(),
+        delta: "Live data",
+        positive: true,
+        borderColor: "#0d2444",
+        icon: Users,
+      },
+      {
+        label: "Total Diagnoses",
+        value: summary.total_cases.toLocaleString(),
+        delta: "Live data",
+        positive: true,
+        borderColor: "#0d7070",
+        icon: ClipboardList,
+      },
+      {
+        label: "IQA Rejection Rate",
+        value: `${summary.iqa_fail_rate}%`,
+        delta: "Live data",
+        positive: true,
+        borderColor: "#b45309",
+        icon: Gauge,
+      },
+      {
+        label: "Avg. Confidence",
+        value: `${summary.avg_confidence}%`,
+        delta: "Live data",
+        positive: true,
+        borderColor: "#065f46",
+        icon: Gauge,
+      },
+    ]
+    : [];
 
   const handleExport = async () => {
     try {
@@ -156,24 +175,39 @@ export default function AdminDashboard() {
         <main className="flex-1 px-8 py-7 overflow-auto space-y-6">
 
           {/* ── Stat cards ── */}
-          <div className="grid grid-cols-4 gap-4 animate-fade-up">
-            {statsToRender.map(({ label, value, delta, positive, icon, borderColor }, i) => (
-              <div
-                key={label}
-                className="card-lift bg-white rounded-xl p-5 border-l-4 shadow-sm"
-                style={{ borderLeftColor: borderColor, animationDelay: `${i * 0.08}s` }}
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <p className="text-[10px] uppercase tracking-widest font-semibold text-slate-400">{label}</p>
-                  <span className="text-xl">{icon}</span>
-                </div>
-                <p className="text-[28px] font-bold text-slate-800 leading-none mb-2" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{value}</p>
-                <p className={`text-xs font-medium ${positive ? "text-teal-600" : "text-rose-500"}`}>{delta}</p>
+        <div className="grid grid-cols-4 gap-4 animate-fade-up">
+        {summary
+          ? statsToRender.map(({ label, value, delta, positive, icon: Icon, borderColor }, i) => (
+            <div
+              key={label}
+              className="card-lift bg-white rounded-xl p-5 border-l-4 shadow-sm"
+              style={{ borderLeftColor: borderColor, animationDelay: `${i * 0.08}s` }}
+            >
+              <div className="flex items-start justify-between mb-4">
+                <p className="text-[10px] uppercase tracking-widest font-semibold text-slate-400">{label}</p>
+                <Icon className="h-5 w-5 text-slate-700" />
               </div>
-            ))}
-          </div>
+              <p className="text-[28px] font-bold text-slate-800 leading-none mb-2" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{value}</p>
+              <p className={`text-xs font-medium ${positive ? "text-teal-600" : "text-rose-500"}`}>{delta}</p>
+            </div>
+          ))
+          : STAT_DEFINITIONS.map(({ label, borderColor, icon: Icon }, i) => (
+            <div
+              key={label}
+              className="card-lift bg-white rounded-xl p-5 border-l-4 shadow-sm"
+              style={{ borderLeftColor: borderColor, animationDelay: `${i * 0.08}s` }}
+            >
+              <div className="flex items-start justify-between mb-4">
+                <p className="text-[10px] uppercase tracking-widest font-semibold text-slate-400">{label}</p>
+                <Icon className="h-5 w-5 text-slate-700" />
+              </div>
+              <p className="text-[28px] font-bold text-slate-300 leading-none mb-2" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>—</p>
+              <p className="text-xs font-medium text-slate-400">Live metrics loading</p>
+            </div>
+          ))}
+        </div>
 
-          
+
 
           {/* ── Recent User Activity ── */}
           <div className="bg-white rounded-xl shadow-sm overflow-hidden">

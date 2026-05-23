@@ -40,7 +40,6 @@ export default function AnalysisPage() {
 	const clearFile = useCallback(() => {
 		setFile(null);
 		setPreview(null);
-		setSelectedResult(null);
 	}, []);
 
 	const loadHistory = useCallback(async () => {
@@ -213,16 +212,18 @@ export default function AnalysisPage() {
 										<Shield className="h-4 w-4 text-teal-500" />
 										Processing occurs in memory only and follows the backend privacy pipeline.
 									</div>
-									<button
-										onClick={() => void handleSubmit()}
-										disabled={!canSubmit}
-										className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-md transition-all active:scale-95 ${
-											canSubmit ? "bg-blue-900 text-white hover:bg-blue-700" : "cursor-not-allowed bg-gray-100 text-gray-400"
-										}`}
-									>
-										{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-										{isSubmitting ? "Processing..." : "Process Analysis"}
-									</button>
+									{!selectedResult && (
+										<button
+											onClick={() => void handleSubmit()}
+											disabled={!canSubmit}
+											className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-md transition-all active:scale-95 ${
+												canSubmit ? "bg-blue-900 text-white hover:bg-blue-700" : "cursor-not-allowed bg-gray-100 text-gray-400"
+											}`}
+										>
+											{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+											{isSubmitting ? "Processing..." : "Process Analysis"}
+										</button>
+									)}
 								</div>
 							</div>
 
