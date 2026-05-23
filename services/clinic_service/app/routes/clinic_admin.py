@@ -336,11 +336,17 @@ async def list_members(
     current_user: dict = Depends(require_role("clinic_admin")),
 ):
     clinic_id = _get_clinic_id(current_user)
-    query = select(ClinicMember).where(ClinicMember.clinic_id == clinic_id)
-    count_q = select(func.count()).select_from(ClinicMember).where(ClinicMember.clinic_id == clinic_id)
+    params: dict = {
+        "clinic_id": str(clinic_id),
+        "offset": (page - 1) * limit,
+        "limit": limit,
+    }
+
+    filters = ["cm.clinic_id::text = :clinic_id"]
 
     if role:
-        role_row = await db.execute(text("SELECT id FROM roles WHERE name = :name"), {"name": role})
+        role_name = role.strip().lower()
+        role_row = await db.execute(text("SELECT id FROM roles WHERE name = :name"), {"name": role_name})
         role_obj = role_row.mappings().first()
         if not role_obj:
             return {
@@ -348,54 +354,61 @@ async def list_members(
                 "data": [],
                 "meta": {"page": page, "limit": limit, "total": 0},
             }
-        query = query.where(ClinicMember.role_id == role_obj["id"])
-        count_q = count_q.where(ClinicMember.role_id == role_obj["id"])
+        filters.append("cm.role_id::text = :role_id")
+        params["role_id"] = str(role_obj["id"])
     if status:
-        query = query.where(ClinicMember.status == status)
-        count_q = count_q.where(ClinicMember.status == status)
+        filters.append("cm.status::text = :status")
+        params["status"] = status.strip().lower()
 
-    total_result = await db.execute(count_q)
-    total = total_result.scalar()
+    search_clause = ""
+    if search:
+        filters.append("(u.email ILIKE :search OR u.full_name ILIKE :search)")
+        params["search"] = f"%{search.strip()}%"
 
-    query = query.order_by(ClinicMember.created_at.desc())
-    query = paginate(query, page, limit)
-    result = await db.execute(query)
-    members = result.scalars().all()
+    where_clause = " AND ".join(filters)
 
-    # Fetch user info for each member
+    total_result = await db.execute(
+        text(
+            "SELECT COUNT(*) FROM clinic_members cm "
+            "LEFT JOIN users u ON u.id::text = cm.user_id::text "
+            f"WHERE {where_clause}"
+        ),
+        params,
+    )
+    total = total_result.scalar() or 0
+
+    result = await db.execute(
+        text(
+            "SELECT cm.id, cm.clinic_id, cm.user_id, cm.role_id, cm.department, cm.status, cm.invite_state, "
+            "cm.joined_at, cm.created_at, u.email, u.full_name, u.phone, r.name AS role_name "
+            "FROM clinic_members cm "
+            "LEFT JOIN users u ON u.id::text = cm.user_id::text "
+            "LEFT JOIN roles r ON r.id::text = cm.role_id::text "
+            f"WHERE {where_clause} "
+            "ORDER BY cm.created_at DESC OFFSET :offset LIMIT :limit"
+        ),
+        params,
+    )
+    rows = result.mappings().all()
+
     data = []
-    for m in members:
-        user_row = await db.execute(
-            text("SELECT email, full_name, phone FROM users WHERE id = :uid"),
-            {"uid": str(m.user_id)},
+    for row in rows:
+        data.append(
+            {
+                "id": str(row["id"]),
+                "clinic_id": str(row["clinic_id"]),
+                "user_id": str(row["user_id"]),
+                "role": row["role_name"],
+                "department": row["department"],
+                "status": row["status"],
+                "invite_state": row["invite_state"],
+                "joined_at": row["joined_at"].isoformat() if row["joined_at"] else None,
+                "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                "email": row["email"],
+                "full_name": row["full_name"],
+                "phone": row["phone"],
+            }
         )
-        user_info = user_row.mappings().first()
-        role_name = await _lookup_role_name(db, str(m.role_id))
-        entry = {
-            "id": str(m.id),
-            "clinic_id": str(m.clinic_id),
-            "user_id": str(m.user_id),
-            "role": role_name,
-            "department": m.department,
-            "status": m.status.value if m.status else None,
-            "invite_state": m.invite_state.value if m.invite_state else None,
-            "joined_at": m.joined_at.isoformat() if m.joined_at else None,
-            "created_at": m.created_at.isoformat(),
-        }
-        if user_info:
-            entry["email"] = user_info["email"]
-            entry["full_name"] = user_info["full_name"]
-            entry["phone"] = user_info["phone"]
-        data.append(entry)
-
-    if search and data:
-        search_lower = search.lower()
-        data = [
-            d for d in data
-            if search_lower in (d.get("full_name") or "").lower()
-            or search_lower in (d.get("email") or "").lower()
-        ]
-        total = len(data)
 
     return {
         "success": True,
