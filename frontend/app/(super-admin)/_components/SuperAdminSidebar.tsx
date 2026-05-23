@@ -39,6 +39,13 @@ const Icons = {
       <line x1="16" y1="17" x2="8" y2="17" strokeLinecap="round" />
     </svg>
   ),
+  Feedback: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="w-4.5 h-4.5">
+      <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M8 8h8" strokeLinecap="round" />
+      <path d="M8 12h5" strokeLinecap="round" />
+    </svg>
+  ),
   Settings: () => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="w-4.5 h-4.5">
       <circle cx="12" cy="12" r="3" />
@@ -75,7 +82,7 @@ const NAV = [
   { href: "/superadmin-dashboard", label: "Dashboard", icon: Icons.Dashboard, badge: null },
   { href: "/clinics", label: "Clinics", icon: Icons.Clinics,  },
   { href: "/admins", label: "Clinic Admins", icon: Icons.Admins,},
-  // { href: "/super-system-reports", label: "System Reports", icon: Icons.Reports, badge: null },
+  { href: "/feedbacks", label: "Feedback", icon: Icons.Feedback, badge: null },
   { href: "/settings", label: "Settings", icon: Icons.Settings, badge: null },
 ];
 
