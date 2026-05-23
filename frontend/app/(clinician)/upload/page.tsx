@@ -20,8 +20,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-import { predictImage, type InferenceResult } from "@/lib/api/ai";
-import type { AnalysisResult } from "@/lib/api/analyses";
+import { type InferenceResult } from "@/lib/api/ai";
+import { submitAnalysis, type AnalysisResult } from "@/lib/api/analyses";
 
 type UploadPrediction = {
   rank: number;
@@ -124,41 +124,21 @@ export default function UploadPage() {
     setSuccessMessage(null);
 
     try {
-      const inference: InferenceResult = await predictImage(file);
+      const formData = new FormData();
+      formData.append("file", file);
 
-      const mapped: UploadAnalysisSummary = {
-        id: String(Date.now()),
-        condition:
-          inference.predicted_condition ??
-          inference.predictions?.[0]?.class_name ??
-          "Unknown",
+      const mapped: UploadAnalysisSummary = await submitAnalysis(formData) as UploadAnalysisSummary;
 
-        confidence: Math.round(
-          (inference.confidence_score ??
-            inference.predictions?.[0]?.confidence ??
-            0) * 100
-        ),
-
-        risk:
-          (inference.risk_level as AnalysisResult["risk"]) ?? "low",
-
-        date: new Date().toISOString(),
-        status: "completed",
-        clinician_id: "",
-        clinic_id: undefined,
-
-        iqa_score: inference.iqa_score ?? null,
-        iqa_passed: inference.iqa_passed ?? null,
-        iqa_rejection_reason:
-          inference.iqa_rejection_reason ?? null,
-
-        predictions: inference.predictions,
-      };
+      if (!mapped.predictions || mapped.predictions.length === 0) {
+        const inference: InferenceResult = await import("@/lib/api/ai").then((mod) => mod.predictImage(file));
+        mapped.predictions = inference.predictions;
+        mapped.iqa_rejection_reason = inference.iqa_rejection_reason ?? mapped.iqa_rejection_reason ?? null;
+      }
 
       setResult(mapped);
 
       setSuccessMessage(
-        "Clinical summary generated successfully."
+        "Clinical summary saved successfully and added to history."
       );
     } catch (err) {
       setError(
