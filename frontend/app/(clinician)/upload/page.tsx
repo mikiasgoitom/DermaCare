@@ -578,27 +578,29 @@ export default function UploadPage() {
           </span>
         </div>
 
-        <button
-          onClick={() => void handleSubmit()}
-          disabled={!file || isSubmitting}
-          className={`flex items-center gap-2 text-sm font-bold px-7 py-3 rounded-2xl shadow-lg transition ${
-            file && !isSubmitting
-              ? "bg-[#0f2744] hover:bg-[#123961] text-white"
-              : "bg-slate-200 text-slate-400 cursor-not-allowed"
-          }`}
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Processing...
-            </>
-          ) : (
-            <>
-              Process Analysis
-              <ArrowRight className="w-4 h-4" />
-            </>
-          )}
-        </button>
+        {!result && (
+          <button
+            onClick={() => void handleSubmit()}
+            disabled={!file || isSubmitting}
+            className={`flex items-center gap-2 text-sm font-bold px-7 py-3 rounded-2xl shadow-lg transition ${
+              file && !isSubmitting
+                ? "bg-[#0f2744] hover:bg-[#123961] text-white"
+                : "bg-slate-200 text-slate-400 cursor-not-allowed"
+            }`}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Processing...
+              </>
+            ) : (
+              <>
+                Process Analysis
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
