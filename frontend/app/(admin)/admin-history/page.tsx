@@ -146,13 +146,13 @@ export default function AdminHistoryPage() {
           {/* Filters */}
           <div className="bg-white rounded-xl shadow-sm px-5 py-4 flex items-end gap-4 flex-wrap">
             {/* Date range */}
-            <div>
+            {/* <div>
               <label className="block text-[9px] uppercase tracking-widest font-bold text-slate-400 mb-1.5">Date Range</label>
               <div className="flex items-center gap-2 px-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 cursor-pointer hover:border-slate-300 transition-colors">
                 <CalIcon className="w-4 h-4 text-slate-400" strokeWidth={1.8} />
                 <span className="text-sm text-slate-600 font-medium">Oct 01 – Oct 24, 2023</span>
               </div>
-            </div>
+            </div> */}
 
             {/* Condition */}
             <div>

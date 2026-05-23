@@ -16,6 +16,13 @@ const STAT_DEFINITIONS = [
   { label: "Avg. Confidence", borderColor: "#065f46", icon: Gauge },
 ] as const;
 
+const ZERO_STAT_CARDS = [
+  { label: "Total Users", value: "0", delta: "Loading live data", positive: true, icon: "👤", borderColor: "#0d2444" },
+  { label: "Total Diagnoses", value: "0", delta: "Loading live data", positive: true, icon: "🔬", borderColor: "#0d7070" },
+  { label: "IQA Rejection Rate", value: "0%", delta: "Loading live data", positive: true, icon: "📋", borderColor: "#b45309" },
+  { label: "Avg. Confidence", value: "0%", delta: "Loading live data", positive: true, icon: "✅", borderColor: "#065f46" },
+];
+
 type ActivityRow = {
   name: string;
   role: string;
