@@ -141,6 +141,22 @@ export interface AboutSettings {
   license: string;
 }
 
+export interface SuperAdminFeedbackItem {
+  id: string;
+  category: string;
+  rating: number;
+  message: string;
+  case_id?: string | null;
+  is_anonymous: boolean;
+  status?: string | null;
+  admin_response?: string | null;
+  clinician_name?: string | null;
+  clinician_email?: string | null;
+  clinic_name?: string | null;
+  case_condition?: string | null;
+  created_at: string;
+}
+
 type CreatedResponse = { message?: string };
 
 // Clinic admin routes
@@ -288,3 +304,20 @@ export const getNotificationSettings = (): Promise<NotificationSettings> => apiF
 export const updateNotificationSettings = (data: Record<string, unknown>): Promise<CreatedResponse> =>
   apiFetch("/super-admin/settings/notifications", { method: "PATCH", body: JSON.stringify(data) });
 export const getAboutSettings = (): Promise<AboutSettings> => apiFetch("/super-admin/settings/about");
+
+export const getSuperAdminFeedbacks = (params?: {
+  status?: string;
+  category?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<SuperAdminFeedbackItem[]> => {
+  const query = new URLSearchParams();
+  if (params?.status) query.set("status", params.status);
+  if (params?.category) query.set("category", params.category);
+  if (params?.search) query.set("search", params.search);
+  if (params?.page !== undefined) query.set("page", String(params.page));
+  if (params?.limit !== undefined) query.set("limit", String(params.limit));
+  const suffix = query.toString();
+  return apiFetch(`/super-admin/feedbacks${suffix ? `?${suffix}` : ""}`);
+};
