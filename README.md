@@ -197,4 +197,4 @@ Demo clinician login: `clinician@hospital.et` / `Clinician123!` (linked to the d
 
 ## License
 
-Proprietary — All rights reserved.
+Apache 2.0
