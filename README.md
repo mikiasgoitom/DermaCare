@@ -3,7 +3,6 @@
 A microservice-based backend for AI-powered dermatological analysis and clinical decision support.
 
 ## Architecture
-
 ```
 ┌─────────────┐
 │   Frontend   │ :3000
